@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 — 25/11/2026
+
+- Painel Leste: "Matrículas N" no rodapé dos cartões ficou clicável e baixa em Excel a base do filtro atual (mesmo arquivo do botão "Baixar base (Excel)").
+
 ## 1.5.0 — 25/11/2026
 
 - Painel Leste: o **saldo vencido não inclui mais a fatura que ainda vai vencer** nem pagamentos dos últimos 5 dias que o saldo ainda não baixou. Os dois são calculados da aba "Arrecadação" do próprio arquivo (vencimento estimado pelo histórico de pagamentos de cada matrícula; data-base = dia seguinte ao último pagamento).

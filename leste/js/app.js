@@ -7,7 +7,7 @@
 'use strict';
 const C = window.Calculos;
 const { PRIOS, NOMES_MES, sum, norm, mcNome, clsDe } = C;
-const VERSAO = '1.5.0';
+const VERSAO = '1.5.1';
 
 const CRIT={
   'CRÍTICA':'% arrecadado < 50% ou saldo vencido (sem parcelamento) ≥ R$ 1.000.000,00, exceto quem arrecadou ≥ 95%',
@@ -178,7 +178,7 @@ function kpis(rows){
     <div class="kb-card ven${VAZIO?'':' click'}"${VAZIO?'':' role="button" tabindex="0" aria-haspopup="dialog" data-open="ven" title="Ver as matrículas com saldo vencido"'}><div class="kb-top"><div class="lbl">Saldo vencido</div>${VAZIO?'':`<button class="dl dl-ven" type="button" data-dl="VENCIDO" title="Baixar matrículas com saldo vencido em Excel" aria-label="Baixar as matrículas com saldo vencido em Excel">${ICON_DL}</button>`}</div><div class="val" title="${D(R(t.SV))}">${D(curto(t.SV))}</div><div class="note">${VAZIO?VZ:`<b>${P(t.pctSV)}</b> do saldo de conta · ${N(t.nSV)} matrículas com vencido · <span class="go2">ver lista ›</span>`}</div></div>
   </div>
   <div class="kb-foot">
-    <span>Matrículas <b>${D(N(rows.length))}</b></span>
+    <span${VAZIO?'':' class="click" role="button" tabindex="0" data-xls="base" title="Baixar em Excel as matrículas do filtro atual"'}>Matrículas <b>${D(N(rows.length))}</b>${VAZIO?'':' ⤓'}</span>
     <span${VAZIO?'':' class="click" role="button" tabindex="0" aria-haspopup="dialog" data-open="cad"'}>Atualização cadastral <b>${D(N(t.nCad))}</b>${VAZIO?'':' matrículas ›'}</span>
   </div>`;
   return t;
@@ -338,8 +338,8 @@ $('dChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b
 $('cad').addEventListener('click',e=>{const c=e.target.closest('.pc[data-k]');if(c)abrirCad(c.dataset.k);});
 $('cad').addEventListener('keydown',e=>{const c=e.target.closest('.pc[data-k]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCad(c.dataset.k);}});
 function abrirVencido(){abrirPrio(null,null,null,{fn:d=>(d.sv||0)>0,sort:(a,b)=>b.sv-a.sv,cor:'var(--crit)',titulo:'Saldo vencido',sub:`Matrículas com saldo vencido (saldo de conta − saldo parcelado), da maior para a menor · Período ${PERIODO}`});}
-$('kpis').addEventListener('click',e=>{const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);return;}if(e.target.closest('[data-open="cad"]'))abrirCad('');if(e.target.closest('[data-open="ven"]'))abrirVencido();});
-$('kpis').addEventListener('keydown',e=>{if(e.target.closest('.dl'))return;if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('[data-open="ven"]')){e.preventDefault();abrirVencido();}else if(e.target.closest('[data-open="cad"]')){e.preventDefault();abrirCad('');}});
+$('kpis').addEventListener('click',e=>{if(e.target.closest('[data-xls="base"]')){exportPrio(null,null);return;}const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);return;}if(e.target.closest('[data-open="cad"]'))abrirCad('');if(e.target.closest('[data-open="ven"]'))abrirVencido();});
+$('kpis').addEventListener('keydown',e=>{if(e.target.closest('.dl'))return;if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('[data-xls="base"]')){e.preventDefault();exportPrio(null,null);return;}if(e.target.closest('[data-open="ven"]')){e.preventDefault();abrirVencido();}else if(e.target.closest('[data-open="cad"]')){e.preventDefault();abrirCad('');}});
 $('segPareto').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;PARETO_M=b.dataset.m;[...$('segPareto').children].forEach(x=>x.classList.toggle('on',x===b));charts(filtered());});
 const abrirGrupo=k=>CLS_DIM==='mc'?abrirPrio(null,null,k):abrirPrio(null,k);
 $('tCls').addEventListener('click',e=>{const r=e.target.closest('tr.rclick');if(r)abrirGrupo(r.dataset.cl);});
