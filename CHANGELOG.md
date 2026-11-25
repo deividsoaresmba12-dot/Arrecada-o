@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 25/11/2026
+
+- Painel Leste: o **saldo vencido não inclui mais a fatura que ainda vai vencer** nem pagamentos dos últimos 5 dias que o saldo ainda não baixou. Os dois são calculados da aba "Arrecadação" do próprio arquivo (vencimento estimado pelo histórico de pagamentos de cada matrícula; data-base = dia seguinte ao último pagamento).
+- Excel com as colunas "A vencer (estimado)" e "Pago nos últimos 5 dias, não baixado"; "Saldo de conta - parcelado (planilha)" mostra o valor antes desses descontos.
+- Novas funções `lerArrecadacao` e `marcarAVencer` em `leste/js/calculos.js`.
+- Base de 25/11/2026 (saldo atualizado): vencido de R$ 31,9 mi para R$ 26,4 mi; clientes "Em dia/Adiantado" com vencido de 71 para 14; CRÍTICA 36 · ALTA 5 · MÉDIA 34 · BAIXA 11 · REGULAR 116. Igual ao painel do Claude.
+
 ## 1.4.0 — 25/11/2026
 
 - Painel Leste: **saldo vencido estimado** quando o "Saldo PARC" da planilha não fecha. Regra: saldo vencido = saldo de conta – parcelado; se esse valor passar de 1,5 vez (faturas em aberto NFC + NFA × faturamento médio/mês), o vencido passa a ser faturas em aberto × faturamento médio/mês.

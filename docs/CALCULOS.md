@@ -37,7 +37,7 @@ Itens marcados **PERGUNTA** são ambiguidades ou inconsistências encontradas no
 | `A` Arrecadado do período | soma de `a[]` | `null` conta 0 | L451 |
 | `pct` % arrecadado | `A / F`; **se F = 0 → 1 (100%)** | — | L451 |
 | `sa` Saldo (fat – arr) | `F − A` | — | L451 |
-| `sv` Saldo vencido | `max(0, s − sp)`; **desde a 1.4.0**, se esse valor passar de 1,5 × (`qv` × faturado médio/mês dos meses com faturamento), vira `qv` × faturado médio/mês e a matrícula fica marcada como "vencido estimado" (`svEst`; o valor original fica em `svBase`) — função `saldoVencido` | `sp` vazio = 0 | L452 |
+| `sv` Saldo vencido | `max(0, s − sp)`; **desde a 1.4.0**, se esse valor passar de 1,5 × (`qv` × faturado médio/mês dos meses com faturamento), vira `qv` × faturado médio/mês e a matrícula fica marcada como "vencido estimado" (`svEst`; o valor original fica em `svBase`) — função `saldoVencido`. **Desde a 1.5.0**, antes disso saem do saldo a fatura a vencer (`avc`) e os pagamentos dos últimos 5 dias ainda não baixados (`prb`), calculados da aba "Arrecadação" por `marcarAVencer` (ver seção 2.1) | `sp` vazio = 0 | L452 |
 | `qv` Faturas em aberto | `nfc + nfa` se NFC **ou** NFA existir; senão `q` (QTD faturas) | o que faltar conta 0 | L453 |
 | `mp` Meses pagantes | nº de meses com `a > 0` | — | L458 |
 | `mf` Meses faturados | nº de meses com `f ≠ null` e `f ≠ 0` | — | L458 |
@@ -46,6 +46,20 @@ Itens marcados **PERGUNTA** são ambiguidades ou inconsistências encontradas no
 | `ult` Último pagamento | índice do último mês com `a > 0` (−1 se nenhum) | — | L460 |
 | `semPagar` | `n − 1 − ult`; se nunca pagou = nº de meses | — | L460 |
 | `vd` Dia de vencimento | 2 primeiros caracteres da data `dd/mm/aaaa` | sem data → `null` | L461 |
+
+### 2.1 Fatura a vencer e pagamentos não baixados (desde a 1.5.0, `lerArrecadacao` e `marcarAVencer`)
+
+Usa a aba **Arrecadação** do mesmo arquivo (colunas `Nº Ligação`, `Mês`, `Ano`, `Valor Pago`, `Vencimento`, `Data Pagto.`, `Tipo Fatura`); parcelas (`Tipo Fatura` começando com 3) ficam fora. Sem essa aba, nada muda.
+
+| Item | Regra |
+|---|---|
+| Data-base | Dia seguinte ao último pagamento da aba |
+| Vencimento de cada fatura | Pelo último pagamento da matrícula: defasagem entre a referência (Mês/Ano) e o mês do vencimento, e o dia do vencimento. Sem pagamentos: coluna "Data de Vencimento", com defasagem de 1 mês |
+| A vencer (`avc`) | Soma do faturado dos meses do período sem pagamento registrado e cujo vencimento estimado é na data-base ou depois; limitado a saldo de conta – parcelado |
+| Pago não baixado (`prb`) | Pagamentos de fatura feitos nos últimos 5 dias antes da data-base (o saldo pode ainda não ter dado baixa); limitado ao que sobra |
+| Saldo vencido | saldo de conta – parcelado – `avc` – `prb` (depois aplica o teto do "vencido estimado") |
+
+Base de 25/11/2026: 114 matrículas com R$ 4.694.496,75 a vencer e 17 com R$ 1.128.858,91 pagos nos últimos 5 dias; vencido de R$ 31,9 mi para R$ 26,4 mi; clientes "Em dia/Adiantado" com vencido de 71 para 14.
 
 - **PERGUNTA 3** — Matrícula com faturado 0 no período fica com 100% arrecadado (e não entra em CRÍTICA/ALTA por %). Manter?
 

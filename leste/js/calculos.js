@@ -142,8 +142,57 @@
    */
   function saldoVencido(d) {
     const mf0 = d.f.filter(x => x != null && x !== 0).length, fmm0 = mf0 ? d.F / mf0 : 0, teto = d.qv * fmm0;
-    const svBase = Math.max(0, (d.s || 0) - (d.sp || 0)), svEst = fmm0 > 0 && d.qv > 0 && svBase > 1.5 * teto;
-    return { svBase, svEst, sv: svEst ? Math.round(teto * 100) / 100 : svBase };
+    const svPlan = Math.max(0, (d.s || 0) - (d.sp || 0)), avc = d.avc || 0, prb = d.prb || 0;
+    const svBase = Math.max(0, svPlan - avc - prb), svEst = fmm0 > 0 && d.qv > 0 && svBase > 1.5 * teto;
+    return { svPlan, avc, prb, svBase, svEst, sv: svEst ? Math.round(teto * 100) / 100 : svBase };
+  }
+
+  /* ---------- aba "Arrecadação": fatura a vencer e pagamentos ainda não baixados no saldo ---------- */
+  const DIAS_BAIXA = 5;
+  /**
+   * Lê a matriz da aba de pagamentos. Retorna null se não tiver as colunas.
+   * {pags: {matrícula: [{ref:[ano,mês], venc, v, pago}]} (só faturas, sem parcelas), ultimo: série Excel do último pagamento}
+   */
+  function lerArrecadacao(A) {
+    const H = (A[0] || []).map(norm), ix = re => H.findIndex(x => re.test(x));
+    const iL = ix(/LIGACAO/), iMes = H.indexOf('MES'), iAno = H.indexOf('ANO'), iV = H.indexOf('VALOR PAGO'), iVc = H.indexOf('VENCIMENTO'), iP = ix(/^DATA PAGTO/), iT = H.indexOf('TIPO FATURA');
+    if ([iL, iMes, iAno, iV, iVc, iP].some(i => i < 0)) return null;
+    const pags = {}; let ultimo = 0;
+    for (let r = 1; r < A.length; r++) {
+      const L = A[r] || [], k = String(L[iL] ?? '').trim(); if (!k) continue;
+      const pago = typeof L[iP] === 'number' ? L[iP] : null; if (pago != null && pago > ultimo) ultimo = pago;
+      if (iT >= 0 && String(L[iT] ?? '').trim().startsWith('3')) continue; // parcelas ficam fora
+      (pags[k] ??= []).push({ ref: [+L[iAno], +L[iMes]], venc: typeof L[iVc] === 'number' ? L[iVc] : null, v: typeof L[iV] === 'number' ? L[iV] : (num(L[iV]) || 0), pago });
+    }
+    return ultimo ? { pags, ultimo } : null;
+  }
+  const serie = (y, mo, d) => { y += Math.floor((mo - 1) / 12); mo = ((mo - 1) % 12 + 12) % 12 + 1; const fim = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return Date.UTC(y, mo - 1, Math.min(d, fim)) / 864e5 + 25569; };
+  const dataDe = s => new Date(Math.round((s - 25569) * 864e5));
+  /**
+   * Para cada matrícula: avc = faturas do período ainda não pagas que vencem a partir da data-base (dia seguinte ao último pagamento);
+   * prb = pagamentos dos últimos DIAS_BAIXA dias, que o saldo pode ainda não ter baixado. Os dois ficam fora do saldo vencido.
+   * O vencimento de cada fatura vem do último pagamento da matrícula (defasagem referência → vencimento e dia); sem pagamentos, da coluna "Data de Vencimento" com defasagem de 1 mês.
+   * Altera rows (campos avc e prb). Retorna a data-base em série Excel.
+   */
+  function marcarAVencer(rows, months, arr) {
+    const base = Math.floor(arr.ultimo) + 1;
+    rows.forEach(d => {
+      const P = arr.pags[String(d.m)] || [], pl = Math.max(0, (d.s || 0) - (d.sp || 0));
+      let off = null, D = null;
+      const com = P.filter(p => p.venc != null);
+      if (com.length) { const p = com.reduce((a, b) => b.venc > a.venc ? b : a); const dv = dataDe(p.venc); off = (dv.getUTCFullYear() - p.ref[0]) * 12 + dv.getUTCMonth() + 1 - p.ref[1]; D = dv.getUTCDate(); }
+      else if (d.v) { off = 1; D = +d.v.slice(0, 2); }
+      let av = 0;
+      if (off != null) {
+        const pagos = new Set(P.map(p => p.ref[0] + '-' + p.ref[1]));
+        months.forEach((k, i) => { const y = +k.slice(0, 4), mo = +k.slice(5); if (!d.f[i] || pagos.has(y + '-' + mo)) return; if (serie(y, mo + off, D) >= base) av += d.f[i]; });
+      }
+      const rec = P.filter(p => p.pago != null && p.pago >= base - DIAS_BAIXA).reduce((a, p) => a + p.v, 0);
+      const avc = Math.min(av, pl), prb = Math.min(rec, pl - avc);
+      if (avc >= 0.005) d.avc = Math.round(avc * 100) / 100; else delete d.avc;
+      if (prb >= 0.005) d.prb = Math.round(prb * 100) / 100; else delete d.prb;
+    });
+    return base;
   }
 
   /**
@@ -255,13 +304,13 @@
   /** Contagens do quadro "Critérios e dados faltantes" (base inteira). */
   function lacunas(DATA, nMeses) {
     const last = nMeses - 1;
-    return { semVenc: DATA.filter(d => !d.v).length, semCart: DATA.filter(d => d.cart === 'Sem Carteira').length, nFat: DATA.filter(d => d.f[last] != null).length, estimados: DATA.filter(d => d.svEst), ajustes: DATA.filter(d => d.aj), n: DATA.length };
+    return { semVenc: DATA.filter(d => !d.v).length, semCart: DATA.filter(d => d.cart === 'Sem Carteira').length, nFat: DATA.filter(d => d.f[last] != null).length, estimados: DATA.filter(d => d.svEst), aVencer: DATA.filter(d => d.avc > 0), pagosRecentes: DATA.filter(d => d.prb > 0), ajustes: DATA.filter(d => d.aj), n: DATA.length };
   }
 
   return {
     PRIOS, NOMES_MES, NOMES_MES_LONGO, OBRIGATORIAS,
     sum, norm, num, serialYM, serialBR, mcNome, clsDe,
-    achaCabecalho, lerAba, lerAjustes, classificar, saldoVencido, statusArr, pendencias, preparar,
+    achaCabecalho, lerAba, lerAjustes, classificar, saldoVencido, lerArrecadacao, marcarAVencer, DIAS_BAIXA, statusArr, pendencias, preparar,
     passa, filtrar, totais, serieMensal, mediasMensais, deltas, pareto, grupos, topFaturado, cartaoPrio, resumoCadastro, resumoExecutivo, statsDetalhe, lacunas
   };
 });

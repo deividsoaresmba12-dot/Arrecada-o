@@ -7,7 +7,7 @@
 'use strict';
 const C = window.Calculos;
 const { PRIOS, NOMES_MES, sum, norm, mcNome, clsDe } = C;
-const VERSAO = '1.4.0';
+const VERSAO = '1.5.0';
 
 const CRIT={
   'CRÍTICA':'% arrecadado < 50% ou saldo vencido (sem parcelamento) ≥ R$ 1.000.000,00, exceto quem arrecadou ≥ 95%',
@@ -239,6 +239,8 @@ function gaps(){
     if(PARCIAL) li.push(`<b>${mes} está parcial:</b> só ${g.nFat} de ${g.n} matrículas têm faturamento lançado no mês. Por isso o arrecadado do mês pode aparecer maior que o faturado do mês (inclui pagamento de faturas anteriores).`);
     if(g.semVenc) li.push(`<b>${g.semVenc} matrículas sem data de vencimento</b> na base (campo vazio/zerado).`);
     if(g.ajustes.length) li.push(`<b>${g.ajustes.length} matrículas com ajuste manual de prioridade</b> informado pela gestão (parcelamento, acordo jurídico ou saldo vencido zerado): ${g.ajustes.map(d=>`${d.m} → ${d.pr}`).join(', ')}. Na lista de matrículas elas aparecem com a etiqueta "ajuste manual".`);
+    if(g.aVencer.length||g.pagosRecentes.length) li.push(`<b>Saldo vencido sem faturas a vencer:</b> o saldo de conta inclui a fatura do mês que ainda não venceu. Pelo histórico de vencimentos da aba "Arrecadação", ${g.aVencer.length} matrículas têm ${R(sum(g.aVencer.map(d=>d.avc)))} a vencer (data-base ${esc(META.dataBase||'')}), e ${g.pagosRecentes.length} pagaram ${R(sum(g.pagosRecentes.map(d=>d.prb)))} nos últimos 5 dias, valor que o saldo ainda não baixou. Esses valores ficam fora do vencido (colunas "A vencer" e "Pago nos últimos 5 dias" no Excel).`);
+    else if(!VAZIO&&!META.abaArrec) li.push(`O arquivo não tem a aba "Arrecadação": o saldo vencido inclui a fatura do mês que ainda não venceu.`);
     if(g.estimados.length) li.push(`<b>Saldo vencido estimado em ${g.estimados.length} matrículas</b>: nelas, saldo de conta – "Saldo PARC" passa de 1,5 vez o valor das faturas em aberto (NFC + NFA x faturamento médio/mês), sinal de que o "Saldo PARC" da planilha está abaixo do real. O vencido foi estimado como faturas em aberto x faturamento médio/mês (total ${R(sum(g.estimados.map(d=>d.svBase-d.sv)))} a menos). Vale corrigir o "Saldo PARC" na planilha: ${g.estimados.map(d=>d.m).join(', ')}.`);
     if(g.semCart) li.push(`<b>${g.semCart} matrículas sem carteira executiva</b>: sem gestor responsável cadastrado.`);
     li.push(`A base tem <b>${g.n} matrículas</b> (recorte Top GC 15K da Leste).`);
@@ -313,7 +315,7 @@ function abrirPrio(p,cl,mc,ex){
     Object.keys(STATUS).filter(k=>cnt[k]).map(k=>`<button type="button" class="chip" data-k="${k}"><span class="sa ${k}"></span>${STATUS[k]} (${cnt[k]})</button>`).join('');
   $('dNote').innerHTML=`<b>Status de arrecadação:</b> Sem pagamento no período (nenhuma arrecadação); Parou de pagar (último pagamento há 3 meses ou mais); Pagamento irregular (&lt; 50% arrecadado); Parcial (50% a 94,9%); Em dia (95% a 101,9%); Acima do faturado (≥ 102%, quitando saldo antigo). `+
     `<b>Barras dos meses:</b> azul = mês com pagamento, salmão = mês faturado sem pagamento. `+
-    `<b>Pontualidade:</b> vem da coluna "Status Arrecadação" da planilha (Adiantado, Em dia, Atraso leve, Atrasado, Atraso grave, Sem pagamento), calculada pela média de dias entre pagamento e vencimento. <b>Saldo vencido</b> = saldo de conta – saldo parcelado; quando esse valor passa de 1,5 vez (faturas em aberto x faturamento médio/mês), o "Saldo PARC" da planilha não fecha e o vencido é estimado como faturas em aberto x faturamento médio/mês (etiqueta "vencido estimado").`;
+    `<b>Pontualidade:</b> vem da coluna "Status Arrecadação" da planilha (Adiantado, Em dia, Atraso leve, Atrasado, Atraso grave, Sem pagamento), calculada pela média de dias entre pagamento e vencimento. <b>Saldo vencido</b> = saldo de conta – saldo parcelado – fatura que ainda vai vencer – pagamentos dos últimos 5 dias ainda não baixados no saldo (quando o arquivo tem a aba "Arrecadação"); quando esse valor passa de 1,5 vez (faturas em aberto x faturamento médio/mês), o "Saldo PARC" da planilha não fecha e o vencido é estimado como faturas em aberto x faturamento médio/mês (etiqueta "vencido estimado").`;
   dTabela(); abrirDlg();
 }
 function dTabela(){
@@ -323,7 +325,7 @@ function dTabela(){
   const el=$('dTab');
   if(!rows.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula com esse filtro.</td></tr></tbody>';return;}
   el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Status de arrecadação</th>${dMode==='cls'?'<th>Prioridade</th>':''}<th>Pontualidade</th><th class="n">Dia médio pagto</th><th class="n">Dias pagto x venc.</th><th>Meses pagantes</th><th>Último pgto</th><th class="n">% Arrec.</th><th class="n">Saldo de conta</th><th class="n">Saldo parcelado</th><th class="n">Saldo vencido</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">Fat. médio/mês</th><th class="n">Arrec. média/mês pagante</th><th class="n" title="NFC + NFA, sem parcelas futuras">Fat. em aberto</th><th class="n">Dia venc.</th><th>Município</th><th>Classificação</th><th>Carteira</th></tr></thead><tbody>`+
-  rows.map(d=>`<tr><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td><span class="sa ${d.st.k}">${d.st.t}</span>${d.svEst?` <span class="tag" title="Saldo de conta – parcelado daria ${R(d.svBase)}, valor que não fecha com ${N(d.qv)} fatura(s) em aberto. Vencido estimado = faturas em aberto x faturamento médio/mês.">vencido estimado</span>`:''}${d.aj?` <span class="tag aj" title="${esc(d.aj)}">ajuste manual</span>`:''}</td>${dMode==='cls'?`<td>${pillPr(d)}</td>`:''}<td>${d.pt?`<span class="sa ${PTC[d.pt]||''}">${esc(d.pt)}</span>`:'—'}</td><td class="n">${typeof d.dmp==='number'?d.dmp:'—'}</td><td class="n">${typeof d.dpv==='number'?N1(d.dpv):'—'}</td>`+
+  rows.map(d=>`<tr><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td><span class="sa ${d.st.k}">${d.st.t}</span>${d.svEst?` <span class="tag" title="Saldo de conta – parcelado – a vencer daria ${R(d.svBase)}, valor que não fecha com ${N(d.qv)} fatura(s) em aberto. Vencido estimado = faturas em aberto x faturamento médio/mês.">vencido estimado</span>`:''}${d.aj?` <span class="tag aj" title="${esc(d.aj)}">ajuste manual</span>`:''}</td>${dMode==='cls'?`<td>${pillPr(d)}</td>`:''}<td>${d.pt?`<span class="sa ${PTC[d.pt]||''}">${esc(d.pt)}</span>`:'—'}</td><td class="n">${typeof d.dmp==='number'?d.dmp:'—'}</td><td class="n">${typeof d.dpv==='number'?N1(d.dpv):'—'}</td>`+
    `<td><span class="spark" title="${MESES.map((m,i)=>m+': '+(d.a[i]>0?R(d.a[i]):'sem pagamento')).join(' · ')}">${d.a.map((x,i)=>`<i class="${x>0?'p':(d.f[i]?'n':'')}"></i>`).join('')}</span> <span class="mono">${d.mp}/${MONTHS.length}</span></td>`+
    `<td>${mesNome(d.ult)}</td><td class="n ${pctClass(d.pct)}">${P(d.pct)}</td><td class="n"><b>${R(d.s)}</b></td><td class="n">${R(d.sp)}</td><td class="n">${R(d.sv)}</td><td class="n">${R(d.F)}</td><td class="n">${R(d.A)}</td>`+
    `<td class="n">${R(d.fmm)}</td><td class="n">${R(d.amp)}</td><td class="n">${N(d.qv)}</td><td class="n">${d.vd??'—'}</td><td>${esc(d.c)}</td><td>${esc(d.cl)}</td><td>${esc(d.cart)}</td></tr>`).join('')+
@@ -376,7 +378,7 @@ function exportPrio(p,btn){
     ['Classificação',d=>d.cl||'',null,18],['Categoria',d=>d.cat||'',null,14],['Carteira',d=>d.cart||'',null,18],['Situação',d=>d.sr||d.sit||'',null,12],
     ['Prioridade',d=>d.pr,null,11],['Prioridade calculada',d=>d.prCalc||d.pr,null,12],['Ajuste manual',d=>d.aj||'',null,48],['Status de arrecadação',d=>d.st.t,null,26],
     ['% arrecadado',d=>d.F?d.A/d.F:null,'0.0%',12],[`Faturado ${PERIODO}`,d=>d.F,'#,##0.00',16],[`Arrecadado ${PERIODO}`,d=>d.A,'#,##0.00',16],
-    ['Saldo (fat - arr)',d=>d.sa,'#,##0.00',15],['Saldo de conta',d=>d.s,'#,##0.00',16],['Saldo parcelado',d=>d.sp,'#,##0.00',16],['Saldo vencido (sem parcelamento)',d=>d.sv,'#,##0.00',16],['Vencido estimado',d=>d.svEst?'Sim':'',null,10],['Saldo de conta - parcelado (planilha)',d=>d.svBase,'#,##0.00',18],['Faturas em aberto (NFC+NFA)',d=>d.qv,'0',12],['Qtd faturas (com parcelas)',d=>d.q,'0',12],['NFC',d=>d.nfc??'',null,7],['NFA',d=>d.nfa??'',null,7],['PARC',d=>d.pq??'',null,7],
+    ['Saldo (fat - arr)',d=>d.sa,'#,##0.00',15],['Saldo de conta',d=>d.s,'#,##0.00',16],['Saldo parcelado',d=>d.sp,'#,##0.00',16],['Saldo vencido (sem parcelamento)',d=>d.sv,'#,##0.00',16],['Vencido estimado',d=>d.svEst?'Sim':'',null,10],['Saldo de conta - parcelado (planilha)',d=>d.svPlan,'#,##0.00',18],['A vencer (estimado)',d=>d.avc,'#,##0.00',14],['Pago nos últimos 5 dias, não baixado',d=>d.prb,'#,##0.00',16],['Faturas em aberto (NFC+NFA)',d=>d.qv,'0',12],['Qtd faturas (com parcelas)',d=>d.q,'0',12],['NFC',d=>d.nfc??'',null,7],['NFA',d=>d.nfa??'',null,7],['PARC',d=>d.pq??'',null,7],
     ['Fat. médio/mês',d=>d.fmm,'#,##0.00',14],['Arrec. média/mês pagante',d=>d.amp,'#,##0.00',16],
     ['Meses pagantes',d=>d.mp,'0',10],['Último pagamento',d=>ult(d.ult),null,12],['Dia de vencimento',d=>d.vd??'',null,10],['Pontualidade',d=>d.pt||'',null,14],['Dia médio de pagamento',d=>typeof d.dmp==='number'?d.dmp:'',null,12],['Média dias pagto x venc.',d=>typeof d.dpv==='number'?d.dpv:'',null,12],
     ['Faturado do mês',d=>d.fm??0,'#,##0.00',14],['Arrecadado do mês',d=>d.am??0,'#,##0.00',14],
@@ -563,7 +565,10 @@ const matriz=ws=>XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
 function lerBase(wb){
   let lastErr=null;
   for(const name of wb.SheetNames){
-    try{const r=C.lerAba(matriz(wb.Sheets[name])); if(r){r.sheet=name; return r;}}catch(e){lastErr=e;}
+    try{const r=C.lerAba(matriz(wb.Sheets[name])); if(r){r.sheet=name;
+      // aba "Arrecadação" do mesmo arquivo: separa a fatura a vencer e os pagamentos ainda não baixados no saldo
+      try{const n=wb.SheetNames.find(x=>/^ARRECADA/.test(C.norm(x))); const a=n?C.lerArrecadacao(matriz(wb.Sheets[n])):null; if(a){r.dataBase=C.serialBR(C.marcarAVencer(r.rows,r.months,a)); r.abaArrec=n;}}catch(e){}
+      return r;}}catch(e){lastErr=e;}
   }
   if(lastErr) throw lastErr;
   return null;
@@ -599,7 +604,7 @@ async function carregarArquivos(cands,origem,novoModo){
     catch(e){ajErro=`${aj[0].c.path}: ${e.message}`;}
   }
   const meta={origem:origem.rotulo,pasta:origem.nome,file:usado.c.path,sheet:r.sheet,modificado:dtBR(new Date(usado.f.lastModified)),carregado:dtBR(new Date()),
-    ajustes:ajInfo,ajErro,faltamOpcionais:r.faltamOpcionais,ignorados:files.filter(x=>x!==usado&&x!==aj[0]).map(x=>x.c.path)};
+    ajustes:ajInfo,ajErro,faltamOpcionais:r.faltamOpcionais,dataBase:r.dataBase||null,abaArrec:r.abaArrec||null,ignorados:files.filter(x=>x!==usado&&x!==aj[0]).map(x=>x.c.path)};
   modo=novoModo;
   prep({months:r.months,rows:r.rows,ajustes,meta});
   return r;

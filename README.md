@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **1.4.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **1.5.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -79,6 +79,8 @@ Minha pasta/
 
 **Colunas opcionais** (se faltarem, o painel avisa e o campo fica vazio ou zerado):
 `Nome`, `CATEGORIA`, `SUB_CATEGORIA`, `QTD ECONOMIA`, `SIT_LIGAÇÃO`, `Carteira`, `MACROCLUSTER.CURVA CLIENTE`, `MACROCLUSTER.MACRO CLUSTER`, `NOM_BAIRRO`, `Data de Vencimento`, `NFC`, `NFA`, `PARC`, `Saldo PARC`, `Faturamento` e `Arrecadação` (do mês, depois de `Saldo de Conta`), `Dia Médio de Pagto`, `Média Dias Pagto x Vencto`, `Status Arrecadação`.
+
+> A aba **Arrecadação** (opcional, no mesmo arquivo) é usada para tirar do saldo vencido a fatura que ainda vai vencer e os pagamentos dos últimos 5 dias ainda não baixados. Colunas: `Nº Ligação`, `Mês`, `Ano`, `Valor Pago`, `Vencimento`, `Data Pagto.` e `Tipo Fatura`.
 
 > Atenção: sem `Saldo PARC`, `NFC` e `NFA` a prioridade é calculada com saldo parcelado zero e com `QTD faturas`.
 
