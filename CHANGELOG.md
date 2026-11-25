@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 25/11/2026
+
+- Painel Leste: **saldo vencido estimado** quando o "Saldo PARC" da planilha não fecha. Regra: saldo vencido = saldo de conta – parcelado; se esse valor passar de 1,5 vez (faturas em aberto NFC + NFA × faturamento médio/mês), o vencido passa a ser faturas em aberto × faturamento médio/mês.
+- Essas matrículas aparecem com a etiqueta "vencido estimado" na lista; o Excel ganhou as colunas "Vencido estimado" e "Saldo de conta - parcelado (planilha)"; o quadro "Critérios e dados faltantes" lista as matrículas para corrigir o "Saldo PARC".
+- Nova função `saldoVencido` em `leste/js/calculos.js`.
+- Base de 25/11/2026: 14 matrículas estimadas; vencido total de R$ 31,8 mi para R$ 28,5 mi; 4 matrículas mudam de prioridade (CRÍTICA 36 · ALTA 5 · MÉDIA 38 · BAIXA 21 · REGULAR 102).
+
 ## 1.3.2 — 17/11/2026
 
 - Painel Leste: botão de **download em Excel** no card **Saldo vencido**, igual ao do Interior Lagos. Baixa as matrículas com saldo vencido (da maior para a menor dívida), respeitando os filtros (abas "Matrículas" e "Critério"). Arquivo `TopGC_Leste_Saldo_Vencido_<AAAA-MM>.xlsx`.

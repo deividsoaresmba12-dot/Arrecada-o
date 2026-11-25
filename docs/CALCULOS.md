@@ -37,7 +37,7 @@ Itens marcados **PERGUNTA** são ambiguidades ou inconsistências encontradas no
 | `A` Arrecadado do período | soma de `a[]` | `null` conta 0 | L451 |
 | `pct` % arrecadado | `A / F`; **se F = 0 → 1 (100%)** | — | L451 |
 | `sa` Saldo (fat – arr) | `F − A` | — | L451 |
-| `sv` Saldo vencido | `max(0, s − sp)` | `sp` vazio = 0 | L452 |
+| `sv` Saldo vencido | `max(0, s − sp)`; **desde a 1.4.0**, se esse valor passar de 1,5 × (`qv` × faturado médio/mês dos meses com faturamento), vira `qv` × faturado médio/mês e a matrícula fica marcada como "vencido estimado" (`svEst`; o valor original fica em `svBase`) — função `saldoVencido` | `sp` vazio = 0 | L452 |
 | `qv` Faturas em aberto | `nfc + nfa` se NFC **ou** NFA existir; senão `q` (QTD faturas) | o que faltar conta 0 | L453 |
 | `mp` Meses pagantes | nº de meses com `a > 0` | — | L458 |
 | `mf` Meses faturados | nº de meses com `f ≠ null` e `f ≠ 0` | — | L458 |

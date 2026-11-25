@@ -136,6 +136,17 @@
   }
 
   /**
+   * Saldo vencido = saldo de conta – parcelado. Se passar de 1,5 x (faturas em aberto x fat. médio/mês),
+   * o "Saldo PARC" da planilha não fecha e o vencido é estimado como faturas em aberto x fat. médio/mês.
+   * Retorna {sv, svBase, svEst}. Usa d.f, d.F, d.s, d.sp e d.qv.
+   */
+  function saldoVencido(d) {
+    const mf0 = d.f.filter(x => x != null && x !== 0).length, fmm0 = mf0 ? d.F / mf0 : 0, teto = d.qv * fmm0;
+    const svBase = Math.max(0, (d.s || 0) - (d.sp || 0)), svEst = fmm0 > 0 && d.qv > 0 && svBase > 1.5 * teto;
+    return { svBase, svEst, sv: svEst ? Math.round(teto * 100) / 100 : svBase };
+  }
+
+  /**
    * Prepara a base: campos derivados, prioridade, status, pendências, período e mês parcial.
    * Não altera as linhas recebidas.
    */
@@ -147,8 +158,9 @@
     const PERIODO = MONTHS.length ? `${MESES[0].toLowerCase()}–${MESES[MESES.length - 1].toLowerCase()}/${y}` : '';
     DATA.forEach(d => {
       d.F = sum(d.f); d.A = sum(d.a); d.pct = d.F ? d.A / d.F : 1; d.sa = d.F - d.A;
-      d.sp = d.sp || 0; d.sv = Math.max(0, (d.s || 0) - d.sp);
+      d.sp = d.sp || 0;
       d.qv = (d.nfc != null || d.nfa != null) ? (d.nfc || 0) + (d.nfa || 0) : (d.q || 0);
+      Object.assign(d, saldoVencido(d));
       d.pr = classificar(d.pct, d.sv, d.qv).pr;
       const aj = ajustes[d.m]; if (aj) { d.prCalc = d.pr; d.pr = aj.pr; d.aj = `${aj.motivo} (ajuste de ${aj.data}; calculada: ${d.prCalc})`; }
       const n = d.a.length; d.mp = d.a.filter(x => x > 0).length; d.mf = d.f.filter(x => x != null && x !== 0).length;
@@ -243,13 +255,13 @@
   /** Contagens do quadro "Critérios e dados faltantes" (base inteira). */
   function lacunas(DATA, nMeses) {
     const last = nMeses - 1;
-    return { semVenc: DATA.filter(d => !d.v).length, semCart: DATA.filter(d => d.cart === 'Sem Carteira').length, nFat: DATA.filter(d => d.f[last] != null).length, ajustes: DATA.filter(d => d.aj), n: DATA.length };
+    return { semVenc: DATA.filter(d => !d.v).length, semCart: DATA.filter(d => d.cart === 'Sem Carteira').length, nFat: DATA.filter(d => d.f[last] != null).length, estimados: DATA.filter(d => d.svEst), ajustes: DATA.filter(d => d.aj), n: DATA.length };
   }
 
   return {
     PRIOS, NOMES_MES, NOMES_MES_LONGO, OBRIGATORIAS,
     sum, norm, num, serialYM, serialBR, mcNome, clsDe,
-    achaCabecalho, lerAba, lerAjustes, classificar, statusArr, pendencias, preparar,
+    achaCabecalho, lerAba, lerAjustes, classificar, saldoVencido, statusArr, pendencias, preparar,
     passa, filtrar, totais, serieMensal, mediasMensais, deltas, pareto, grupos, topFaturado, cartaoPrio, resumoCadastro, resumoExecutivo, statsDetalhe, lacunas
   };
 });
