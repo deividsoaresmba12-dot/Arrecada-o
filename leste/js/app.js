@@ -34,7 +34,13 @@ let ACION={};            // matrícula -> {st,obs,by,at,h:[]}
 let db=null,user=null,uid=null,canWrite=true,downloads=null,dbOk=false;
 let names={};
 const F={mc:'',resp:'',ac:'',st:'',q:''};
-let vFila=20,mMat='s',sortK='ay';
+let vFila=20,mMat='s',sortK='ay',mSel=-1;
+const nMes=()=>ROWS[0]?ROWS[0].f.length:11;
+const mIx=()=>mSel>=0?mSel:nMes()-1;
+const fM=r=>r.f[mIx()]||0, aM=r=>r.a[mIx()]||0;
+const somaA=x=>x.reduce((p,v)=>p+(v||0),0);
+const fP=r=>mSel>=0?fM(r):somaA(r.f), aP=r=>mSel>=0?aM(r):somaA(r.a);
+const perLbl=()=>{const y=META.ref.slice(0,4);return mSel>=0?MESES_L[mSel]+'/'+y:'acumulado '+y+' (jan–'+MESES[nMes()-1].toLowerCase()+')'};
 /* saldo vencido estimado = saldo de conta − saldo parcelado − fatura com vencimento futuro (a base não traz o vencido pronto) */
 const HOJE=(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})();
 const sv=r=>{const rest=Math.max(0,(r.s||0)-(r.sp||0));const av=(r.pv&&r.pv>HOJE)||r.spv==='Faturada - a vencer'?Math.min(rest,r.f[r.f.length-1]||0):0;return Math.max(0,rest-av)};
@@ -51,8 +57,7 @@ function buildFilters(){
   const uniq=k=>[...new Set(ROWS.map(r=>r[k]))];
   fillSel('fMc',uniq('mc').sort(),'Todos');
   fillSel('fResp',uniq('resp').sort((a,b)=>(RESP_ORD.indexOf(a)+99*(RESP_ORD.indexOf(a)<0))-(RESP_ORD.indexOf(b)+99*(RESP_ORD.indexOf(b)<0))),'Todos');
-  fillSel('fAc',ACOES.map(a=>a.k).filter(k=>ROWS.some(r=>r.ac===k)),'Todas');
-  fillSel('fSt',[...STS,'—'],'Todos');
+  {const n=nMes(),y=META.ref.slice(0,4);if(mSel>=n)mSel=-1;$('fMes').innerHTML=`<option value="-1">Ano ${y} (jan–${MESES[n-1].toLowerCase()})</option>`+MESES_L.slice(0,n).map((m,i)=>`<option value="${i}">${m}/${y}</option>`).join('');$('fMes').value=String(mSel)}
 }
 
 /* ---------- render ---------- */
@@ -60,13 +65,13 @@ function render(){const L=filtered();renderKpis(L);renderResps(L);renderCharts(L
 const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
 
 function renderKpis(L){
-  const mi=Math.max(0,+META.ref.slice(5,7)-1);
-  const fm=sum(L,r=>r.f[r.f.length-1]),am=sum(L,r=>r.a[r.a.length-1]);
-  const nM=L[0]?L[0].f.length:mi+1,fy=sum(L,r=>r.f.reduce((x,y)=>x+(y||0),0)),ay=sum(L,r=>r.a.reduce((x,y)=>x+(y||0),0));
+  const mi=mIx();
+  const fm=sum(L,fM),am=sum(L,aM);
+  const fy=sum(L,fP),ay=sum(L,aP);
   const acc=L.filter(r=>sev(r)>=2),ven=L.filter(r=>r.spv==='Vencida em aberto');
   const feitos=acc.filter(r=>['Acionado','Em negociação','Regularizado'].includes(stOf(r))).length;
   const p=fy?ay/fy:0;
-  $('kpis').innerHTML=`<div class="kb-head"><div class="kb-l">Arrecadação x Faturamento <small>· acumulado ${META.ref.slice(0,4)} (jan–${MESES[nM-1].toLowerCase()}) · ${L.length} matrículas no filtro</small></div><div class="kb-v">${brk(ay)} de ${brk(fy)} <b>${pct(p)}</b></div></div>
+  $('kpis').innerHTML=`<div class="kb-head"><div class="kb-l">Arrecadação x Faturamento <small>· ${perLbl()} · ${L.length} matrículas no filtro</small></div><div class="kb-v">${brk(ay)} de ${brk(fy)} <b>${pct(p)}</b></div></div>
   <div class="kb-acc"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i><em>${pct(p)}</em></div>
   <div class="kb-cards">
    <button type="button" class="kb-card c1" data-card="fat"><div class="lbl">Faturado em ${MESES_L[mi]}</div><div class="val">${brk(fm)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)}</div><div class="go">Ver matrículas ›</div></button>
@@ -155,25 +160,25 @@ function renderCharts(L){
 
 const ytd=x=>x.reduce((p,v)=>p+(v||0),0);
 function filaRows(L){
-  const so={ay:(a,b)=>ytd(b.a)-ytd(a.a),fy:(a,b)=>ytd(b.f)-ytd(a.f),pc:(a,b)=>(ytd(b.a)/(ytd(b.f)||1))-(ytd(a.a)/(ytd(a.f)||1)),am:(a,b)=>b.a.at(-1)-a.a.at(-1),s:(a,b)=>b.s-a.s};
-  const R=L.filter(r=>ytd(r.a)>0||ytd(r.f)>0).sort(so.ay);
+  const so={ay:(a,b)=>aP(b)-aP(a),fy:(a,b)=>fP(b)-fP(a),pc:(a,b)=>(aP(b)/(fP(b)||1))-(aP(a)/(fP(a)||1)),am:(a,b)=>aM(b)-aM(a),s:(a,b)=>b.s-a.s};
+  const R=L.filter(r=>aP(r)>0||fP(r)>0).sort(so.ay);
   const top=vFila?R.slice(0,vFila):R;
   return sortK==='ay'?top:top.slice().sort(so[sortK]||so.ay);
 }
 function renderFila(L){
-  const all=L.filter(r=>ytd(r.a)>0||ytd(r.f)>0),R=filaRows(L);
-  const ta=sum(all,r=>ytd(r.a)),ra=sum(R,r=>ytd(r.a)),rf=sum(R,r=>ytd(r.f));
+  const all=L.filter(r=>aP(r)>0||fP(r)>0),R=filaRows(L);
+  const ta=sum(all,r=>aP(r)),ra=sum(R,r=>aP(r)),rf=sum(R,r=>fP(r));
   const n=L[0]?L[0].f.length:11,y=META.ref.slice(0,4);
-  $('lblFila').textContent=`${vFila?'Top '+Math.min(vFila,all.length)+' de '+all.length:all.length+' matrículas'} · ${pct(ta?ra/ta:0)} da arrecadação de jan–${MESES[n-1].toLowerCase()}/${y}`;
+  $('lblFila').textContent=`${vFila?'Top '+Math.min(vFila,all.length)+' de '+all.length:all.length+' matrículas'} · ${pct(ta?ra/ta:0)} da arrecadação · ${perLbl()}`;
   const th=(k,t,c='')=>`<th class="${c}" ${k?`data-sort="${k}" style="cursor:pointer"`:''}>${t}${sortK===k?' ▾':''}</th>`;
   if(!R.length){$('tFila').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula neste filtro.</td></tr></tbody>';return}
-  const mx=Math.max(...R.map(r=>ytd(r.a)),1);
-  $('tFila').innerHTML=`<thead><tr><th class="n">#</th>${th('','Matrícula')}${th('','Cliente')}${th('','Macro cluster')}${th('','Responsável')}${th('','Ação')}${th('fy','Faturado '+y,'n')}${th('ay','Arrecadado '+y,'n')}${th('pc','% arrec.','n')}${th('am','Arrec. '+MESES[n-1].toLowerCase(),'n')}${th('s','Saldo','n')}${th('','Acionamento')}</tr></thead><tbody>`+
-  R.map((r,i)=>{const fy=ytd(r.f),ay=ytd(r.a),p=fy?ay/fy:0,st=stOf(r),s=sev(r);
+  const mx=Math.max(...R.map(r=>aP(r)),1);
+  $('tFila').innerHTML=`<thead><tr><th class="n">#</th>${th('','Matrícula')}${th('','Cliente')}${th('','Macro cluster')}${th('','Responsável')}${th('','Ação')}${th('fy','Faturado '+(mSel>=0?MESES[mSel].toLowerCase():y),'n')}${th('ay','Arrecadado '+(mSel>=0?MESES[mSel].toLowerCase():y),'n')}${th('pc','% arrec.','n')}${mSel>=0?'':th('am','Arrec. '+MESES[n-1].toLowerCase(),'n')}${th('s','Saldo','n')}${th('','Acionamento')}</tr></thead><tbody>`+
+  R.map((r,i)=>{const fy=fP(r),ay=aP(r),p=fy?ay/fy:0,st=stOf(r),s=sev(r);
     return `<tr class="rk" tabindex="0" data-m="${r.m}"><td class="n" style="color:var(--muted)">${i+1}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${s}">${esc(r.ac)}</span></td>
-    <td class="n">${brl(fy)}</td><td class="n"><div class="ab"><i style="width:${ay/mx*100}%"></i><span>${brl(ay)}</span></div></td><td class="n ${p<.7?'pl':p<.95?'pm':'pk'}">${pct(p)}</td><td class="n">${brl(r.a.at(-1))}</td><td class="n">${brl(r.s)}</td>
+    <td class="n">${brl(fy)}</td><td class="n"><div class="ab"><i style="width:${ay/mx*100}%"></i><span>${brl(ay)}</span></div></td><td class="n ${p<.7?'pl':p<.95?'pm':'pk'}">${pct(p)}</td>${mSel>=0?'':`<td class="n">${brl(aM(r))}</td>`}<td class="n">${brl(r.s)}</td>
     <td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
-  `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(rf)}</td><td class="n">${brl(ra)}</td><td class="n">${pct(rf?ra/rf:0)}</td><td class="n">${brl(sum(R,r=>r.a.at(-1)))}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
+  `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(rf)}</td><td class="n">${brl(ra)}</td><td class="n">${pct(rf?ra/rf:0)}</td>${mSel>=0?'':`<td class="n">${brl(sum(R,r=>aM(r)))}</td>`}<td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
 function respTab(){const g={};ROWS.forEach(r=>{if(r.resp==='Sem responsável')return;(g[r.resp]??={})[r.mc]=((g[r.resp]||{})[r.mc]||0)+1});return Object.keys(g).sort((a,b)=>RESP_ORD.indexOf(a)-RESP_ORD.indexOf(b)).map(k=>'<tr><td>'+esc(Object.keys(g[k]).sort((x,y)=>g[k][y]-g[k][x]).join(' · '))+'</td><td><b>'+esc(k)+'</b></td></tr>').join('')}
 function renderCrit(){
@@ -267,8 +272,8 @@ async function save(){
 
 /* ---------- lista dos cartões ---------- */
 const CARDS={
-  fat:{t:'Faturado no mês',sub:'Matrículas com faturamento no mês, do maior para o menor',f:r=>r.f.at(-1)>0,o:(a,b)=>b.f.at(-1)-a.f.at(-1),lvl:'#123A7A'},
-  arr:{t:'Arrecadado no mês',sub:'Diferença = faturado − arrecadado no mês · maiores diferenças primeiro',f:r=>r.f.at(-1)>0||r.a.at(-1)>0,o:(a,b)=>(b.f.at(-1)-b.a.at(-1))-(a.f.at(-1)-a.a.at(-1)),lvl:'#4A86D2'},
+  fat:{get t(){return 'Faturado em '+MESES_L[mIx()]},sub:'Matrículas com faturamento no mês, do maior para o menor',f:r=>fM(r)>0,o:(a,b)=>fM(b)-fM(a),lvl:'#123A7A'},
+  arr:{get t(){return 'Arrecadado em '+MESES_L[mIx()]},sub:'Diferença = faturado − arrecadado no mês · maiores diferenças primeiro',f:r=>fM(r)>0||aM(r)>0,o:(a,b)=>(fM(b)-aM(b))-(fM(a)-aM(a)),lvl:'#4A86D2'},
   sal:{t:'Saldo de conta',sub:'Matrículas com saldo em aberto, do maior para o menor',f:r=>r.s>0,o:(a,b)=>b.s-a.s,lvl:'#C2560C'},
   ven:{t:'Vencidas em aberto',sub:'Situação do próximo vencimento = vencida em aberto',f:r=>r.spv==='Vencida em aberto',o:(a,b)=>b.s-a.s,lvl:'#B42318'},
   aci:{t:'Acionamento',sub:'Matrículas a acionar (cobrança direta, análise interna e inadimplência)',f:r=>sev(r)>=2,o:(a,b)=>sev(b)-sev(a)||b.s-a.s,lvl:'#2A60B8'}};
@@ -292,11 +297,11 @@ function openList(k){
 }
 function listRows(){const{base,q,st}=LST;return base.filter(r=>(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q))&&(!st||stOf(r)===st))}
 function drawList(){
-  const R=listRows(),fm=sum(R,r=>r.f.at(-1)),am=sum(R,r=>r.a.at(-1));
+  const R=listRows(),fm=sum(R,r=>fM(r)),am=sum(R,r=>aM(r));
   $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Faturado no mês</div><div class="v">${brl(fm)}</div></div><div class="ds"><div class="l">Arrecadado no mês</div><div class="v">${brl(am)}</div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div>`;
   if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
   $('lTab').innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Ação</th><th>Próx. venc.</th><th class="n">Fat. mês</th><th class="n">Arr. mês</th><th class="n">Diferença</th><th class="n">Saldo</th><th>Acionamento</th></tr></thead><tbody>`+
-   R.map(r=>{const st=stOf(r),d=r.f.at(-1)-r.a.at(-1);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${dbr(r.pv)} <small style="color:var(--muted)">${esc(r.spv)}</small></td><td class="n">${brl(r.f.at(-1))}</td><td class="n">${brl(r.a.at(-1))}</td><td class="n" style="color:${d>0?'var(--a4)':'#1f8a70'}">${brl(d)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
+   R.map(r=>{const st=stOf(r),d=fM(r)-aM(r);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${dbr(r.pv)} <small style="color:var(--muted)">${esc(r.spv)}</small></td><td class="n">${brl(fM(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="color:${d>0?'var(--a4)':'#1f8a70'}">${brl(d)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
    `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(fm)}</td><td class="n">${brl(am)}</td><td class="n">${brl(fm-am)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
 
@@ -411,7 +416,7 @@ async function xls(rs,nome){
   const R=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
   const n=R[0]?R[0].f.length:11;
   const out=R.map(r=>{const o={'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Status arrecadação':r.st,'Próx. vencimento':dbr(r.pv),'Situação próx. venc.':r.spv,
-    'Faturado mês':r.f.at(-1),'Arrecadado mês':r.a.at(-1),'Saldo de conta':r.s,'Saldo vencido (estimado)':Math.round(sv(r)*100)/100,'Ação na planilha':r.reb?'Cobrança direta (sem vencido)':r.ac,'Qtd faturas':r.q,'Status acionamento':stOf(r),'Data do acionamento':dbr((ACION[r.m]||{}).da),'O que foi feito':(ACION[r.m]||{}).obs||'','Data do retorno':dbr((ACION[r.m]||{}).dr),'Retorno do acionamento':(ACION[r.m]||{}).ret||'','Previsão de pagamento':dbr((ACION[r.m]||{}).prev),'Obs. da planilha':r.obs,'Classificação':r.cl,'Subcategoria':r.sub,'Bairro':r.b,'Cidade':r.c};
+    'Faturado mês':fM(r),'Arrecadado mês':aM(r),'Saldo de conta':r.s,'Saldo vencido (estimado)':Math.round(sv(r)*100)/100,'Ação na planilha':r.reb?'Cobrança direta (sem vencido)':r.ac,'Qtd faturas':r.q,'Status acionamento':stOf(r),'Data do acionamento':dbr((ACION[r.m]||{}).da),'O que foi feito':(ACION[r.m]||{}).obs||'','Data do retorno':dbr((ACION[r.m]||{}).dr),'Retorno do acionamento':(ACION[r.m]||{}).ret||'','Previsão de pagamento':dbr((ACION[r.m]||{}).prev),'Obs. da planilha':r.obs,'Classificação':r.cl,'Subcategoria':r.sub,'Bairro':r.b,'Cidade':r.c};
     for(let i=0;i<n;i++){o['Fat '+MESES[i]]=r.f[i];o['Arr '+MESES[i]]=r.a[i]}return o});
   const ws=XLSX.utils.json_to_sheet(out);ws['!cols']=Object.keys(out[0]||{}).map(k=>({wch:k==='Cliente'?40:14}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Fila');
@@ -503,11 +508,12 @@ function afterLoad(){
 }
 
 /* ---------- eventos ---------- */
-function syncF(){$('fMc').value=F.mc;$('fResp').value=F.resp;$('fAc').value=F.ac;$('fSt').value=F.st;$('fQ').value=F.q}
+function syncF(){$('fMc').value=F.mc;$('fResp').value=F.resp;$('fMes').value=String(mSel);$('fQ').value=F.q}
 function setSeg(id,attr,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset[attr]===v))}
-[['fMc','mc'],['fResp','resp'],['fAc','ac'],['fSt','st']].forEach(([id,k])=>$(id).onchange=e=>{F[k]=e.target.value;if(k==='ac'&&F.ac){vFila=0;setSeg('segFila','v','0')}render()});
+[['fMc','mc'],['fResp','resp']].forEach(([id,k])=>$(id).onchange=e=>{F[k]=e.target.value;render()});
+$('fMes').onchange=e=>{mSel=+e.target.value;render()};
 let qT;$('fQ').oninput=e=>{clearTimeout(qT);qT=setTimeout(()=>{F.q=e.target.value;render()},200)};
-$('btnReset').onclick=()=>{Object.keys(F).forEach(k=>F[k]='');vFila=20;sortK='ay';setSeg('segFila','v','20');syncF();render()};
+$('btnReset').onclick=()=>{Object.keys(F).forEach(k=>F[k]='');mSel=-1;vFila=20;sortK='ay';setSeg('segFila','v','20');syncF();render()};
 $('segFila').onclick=e=>{const b=e.target.closest('button');if(!b)return;vFila=+b.dataset.v;setSeg('segFila','v',b.dataset.v);renderFila(filtered())};
 document.querySelectorAll('#segMat button').forEach(b=>b.addEventListener('click',()=>{mMat=b.dataset.m;setSeg('segMat','m',mMat);try{renderCharts(filtered())}catch(err){console.error(err);toast('Não consegui redesenhar o gráfico.')}}));
 $('tFila').onclick=e=>{const h=e.target.closest('th[data-sort]');if(h){sortK=h.dataset.sort;renderFila(filtered());return}const tr=e.target.closest('tr.rk');if(tr){if(LST)LST.back=false;openDet(tr.dataset.m)}};

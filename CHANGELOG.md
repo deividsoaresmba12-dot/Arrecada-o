@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0 — 03/12/2026
+
+- Painel Leste: saem os filtros **Ação** e **Acionamento**; entra o filtro de **Mês** (Ano, padrão, ou um mês). Com um mês escolhido, a barra Arrecadação x Faturamento, os cartões Faturado/Arrecadado, as listas dos cartões, o Top arrecadação e o Excel usam só aquele mês. Saldos, ações e acionamentos não mudam (posição atual da base).
+
 ## 2.0.0 — 03/12/2026
 
 - **Painel Leste substituído** pelo painel **Acionamento GC 10K** (base "Base GC 10k Garantia de Receita", aba `base_GC_10k`). O painel Top GC 15K (até 1.5.1) fica no histórico do repositório.

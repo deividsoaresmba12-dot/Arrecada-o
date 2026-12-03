@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.0.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.1.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -59,6 +59,7 @@ A partir da versão 2.0.0 o painel Leste é o **painel de acionamento** da base 
 - **Consolidado de acionamentos:** data do acionamento, canal, retorno, previsão de pagamento e dias sem retorno. Quando a planilha traz um pagamento na data do acionamento ou depois, o painel mostra **Pagamento identificado** e oferece registrar como *Regularizado*.
 - **Gráficos:** faturamento x arrecadação mensal (com a variação Δ) e Pareto por macro cluster.
 - **Top arrecadação:** ranking pela arrecadação acumulada do ano (Top 20, Top 50 ou todas).
+- **Filtros:** macro cluster, responsável, **mês** (ano acumulado ou um mês) e busca por matrícula ou cliente. O mês muda faturamento, arrecadação e o Top arrecadação; saldos e ações são sempre a posição atual.
 
 ### Ações (nomes do painel × planilha)
 
