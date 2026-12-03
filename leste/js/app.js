@@ -1,757 +1,558 @@
-/*!
- * Acompanhamento GC Leste — interface
- * Abre vazio. Os dados vêm de uma pasta local escolhida pelo usuário e são processados só no navegador.
- * Nenhum dado é enviado para servidor e nenhum dado é salvo no navegador (só a referência da última pasta).
- * Cálculos em js/calculos.js.
- */
-'use strict';
-const C = window.Calculos;
-const { PRIOS, NOMES_MES, sum, norm, mcNome, clsDe } = C;
-const VERSAO = '1.5.1';
-
-const CRIT={
-  'CRÍTICA':'% arrecadado < 50% ou saldo vencido (sem parcelamento) ≥ R$ 1.000.000,00, exceto quem arrecadou ≥ 95%',
-  'ALTA':'% arrecadado de 50% a 74,9% ou saldo vencido ≥ R$ 300.000,00, exceto quem arrecadou ≥ 95%',
-  'MÉDIA':'% arrecadado de 75% a 94,9% ou saldo vencido ≥ R$ 100.000,00 (inclui quem arrecadou ≥ 95% com saldo vencido alto)',
-  'BAIXA':'% arrecadado ≥ 95%, saldo vencido < R$ 100 mil e mais de 1 fatura não parcelada em aberto',
-  'REGULAR':'% arrecadado ≥ 95%, saldo vencido < R$ 100 mil e até 1 fatura não parcelada em aberto'
-};
-const ACAO={
-  'CRÍTICA':'Gestor em 48h, notificação e acordo.',
-  'ALTA':'Contato em 7 dias e plano de pagamento.',
-  'MÉDIA':'Lembrete preventivo e acompanhamento quinzenal.',
-  'BAIXA':'Régua automática e monitoramento mensal.',
-  'REGULAR':'Manter relacionamento; sem cobrança.'
-};
-const fmt=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2});
-const fmtK=v=>{const a=Math.abs(v);return a>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil':'R$ '+v.toLocaleString('pt-BR')};
-const R=v=>fmt.format(v||0);
-const P=v=>isFinite(v)?(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%':'—';
-const N=v=>(v||0).toLocaleString('pt-BR');
-const N1=v=>(v||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const dtBR=d=>d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+{
+const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESES_L=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const META_PUB={ref:new Date().toISOString().slice(0,7),saldo:'—',arquivo:'—'};
+const ACOES=[{k:'Cobrança direta',sev:4},{k:'Análise interna',sev:3},{k:'Inadimplência',sev:2},{k:'Monitoramento',sev:1},{k:'Adimplente',sev:0}];
+const NOME_AC={'acionamento cliente':'Cobrança direta','acionamento interno':'Análise interna','verificar pagamento':'Inadimplência','radar':'Monitoramento','sem ação':'Adimplente','sem acao':'Adimplente'};
+const norm=x=>String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+const NOME_N=Object.fromEntries([...Object.entries(NOME_AC),...ACOES.map(a=>[a.k,a.k])].map(([k,v])=>[norm(k),v]));
+/* ação pelo status de arrecadação, usada quando a coluna Ação vem vazia, com erro ou com um texto que o painel não conhece */
+const acStatus=st=>{const x=norm(st);if(x.startsWith('sem pag'))return'Inadimplência';if(x.includes('critico')||x.includes('>30'))return'Cobrança direta';if(x.includes('moderado'))return'Análise interna';if(x.includes('leve'))return'Monitoramento';if(x.includes('em dia')||x.includes('antecip'))return'Adimplente';return null};
+let AC_DERIV=0;
+const nomeAc=(a,st)=>{const k=NOME_N[norm(a)];if(k)return k;const d=acStatus(st);if(d){AC_DERIV++;return d}return String(a||'').trim()||'Adimplente'};
+const SEV=Object.fromEntries(ACOES.map(a=>[a.k,a.sev]));
+const COR={4:'#B42318',3:'#E8710A',2:'#F2B53A',1:'#4A86D2',0:'#123A7A'};
+const CRIT={'Cobrança direta':'Paga em média mais de 30 dias após o vencimento. Contato direto com o cliente para cobrar, negociar ou parcelar.',
+ 'Análise interna':'Paga em média de 16 a 30 dias após o vencimento. Conferir internamente fatura, cadastro, vencimento ou baixa do pagamento antes de cobrar.',
+ 'Inadimplência':'Nenhum pagamento no histórico do ano. Investigar o motivo (processo judicial, matrícula inativa ou cortada, pagamento por outra matrícula) antes de cobrar.',
+ 'Monitoramento':'Paga em média de 1 a 15 dias após o vencimento. Só acompanhar; se o atraso aumentar, passa para Análise interna.',
+ 'Adimplente':'Em dia ou pagando antes do vencimento. Nenhuma ação.'};
+const STS=['Pendente','Acionado','Em negociação','Regularizado','Sem retorno'];
+const STCOR={'Pendente':'#C2560C','Acionado':'#2A60B8','Em negociação':'#7a4cc2','Regularizado':'#1f8a70','Sem retorno':'#B42318'};
+let RESP_ORD=[];
 const $=id=>document.getElementById(id);
-const VZ='—', MSG_VAZIO='Nenhuma pasta conectada.';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>'R$ '+(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const brk=v=>{const a=Math.abs(v||0);return a>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi':a>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':brl(v)};
+const pct=v=>isFinite(v)?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
+const dbr=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'—';
+const sev=r=>SEV[r.ac]??0;
+const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)};
 
-/* ---------- estado ---------- */
-let DATA=[], MONTHS=[], META={}, MESES=[], PERIODO='', PARCIAL=false, AJUSTES={}, VAZIO=true;
-let DS_ATUAL=null;
-function prep(ds){
-  DS_ATUAL=ds;
-  const r=C.preparar(ds,ds.ajustes||{});
-  DATA=r.DATA; MONTHS=r.MONTHS; MESES=r.MESES; PERIODO=r.PERIODO; PARCIAL=r.PARCIAL; META=ds.meta||{}; AJUSTES=ds.ajustes||{};
-  VAZIO=!DATA.length;
-  $('refMes').textContent=r.refMes;
-  $('lblCol').textContent=VAZIO?'Mensal · Δ = diferença vs mês anterior (R$ mi)':`Mensal ${PERIODO} · Δ = diferença vs mês anterior (R$ mi)`;
-  $('lblTop').textContent=VAZIO?'Ordenado por faturamento acumulado':`Ordenado por faturamento acumulado ${PERIODO}`;
-  ['btnResumo','btnBaseXls'].forEach(id=>$(id).disabled=VAZIO);
-  podarSel(); msRefresh(); status(); gaps(); render();
-}
-const VAZIO_DS={months:[],rows:[],meta:{}};
-const pctClass=p=>p<0.5?'pct-low':p<0.95?'pct-mid':'pct-ok';
+let PUB=[],ROWS=[],META={...META_PUB},LOCAL=false,RETRATO=null;
+let ACION={};            // matrícula -> {st,obs,by,at,h:[]}
+let db=null,user=null,uid=null,canWrite=true,downloads=null,dbOk=false;
+let names={};
+const F={mc:'',resp:'',ac:'',st:'',q:''};
+let vFila=20,mMat='s',sortK='ay';
+/* saldo vencido estimado = saldo de conta − saldo parcelado − fatura com vencimento futuro (a base não traz o vencido pronto) */
+const HOJE=(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})();
+const sv=r=>{const rest=Math.max(0,(r.s||0)-(r.sp||0));const av=(r.pv&&r.pv>HOJE)||r.spv==='Faturada - a vencer'?Math.min(rest,r.f[r.f.length-1]||0):0;return Math.max(0,rest-av)};
+
+/* ---------- acionamento: estado ---------- */
+const stOf=r=>{const x=ACION[r.m];if(x&&x.st)return x.st;return sev(r)>=2?'Pendente':''};
+function lsGet(){try{return JSON.parse(localStorage.getItem('acionGC10k')||'{}')}catch(e){return{}}}
+function lsSet(){try{localStorage.setItem('acionGC10k',JSON.stringify(ACION))}catch(e){}}
 
 /* ---------- filtros ---------- */
-const SEL={mun:new Set(),cls:new Set(),mat:new Set()};
-const fMun={get value(){return [...SEL.mun].join(', ');}};
-const fMat={get value(){return [...SEL.mat].join(', ');}};
-const fCls={get value(){return [...SEL.cls].join(', ');}};
-const MS={mun:{id:'msMun',label:'Município',todos:'Todos os municípios'},cls:{id:'msCls',label:'Classificação',todos:'Todas as classificações'},mat:{id:'msMat',label:'Matrícula',todos:'Todas as matrículas'}};
-const passa=(d,skip)=>C.passa(d,SEL,skip);
-function msOpcoes(key){
-  if(key==='mun'){const b=DATA.filter(d=>passa(d,'mun'));return [...new Set(DATA.map(d=>d.c))].sort().map(v=>({v,l:v,n:b.filter(d=>d.c===v).length}));}
-  if(key==='cls'){const b=DATA.filter(d=>(!SEL.mun.size||SEL.mun.has(d.c)));return [...new Set(DATA.map(clsDe))].sort().map(v=>({v,l:v,n:b.filter(d=>clsDe(d)===v).length}));}
-  return DATA.filter(d=>(!SEL.mun.size||SEL.mun.has(d.c))&&(!SEL.cls.size||SEL.cls.has(clsDe(d)))).sort((a,b)=>b.F-a.F).map(d=>({v:String(d.m),l:`${d.m} – ${d.n}`,n:null}));
-}
-function podarSel(){
-  const muns=new Set(DATA.map(d=>d.c)), cls=new Set(DATA.map(clsDe));
-  [...SEL.mun].forEach(v=>{if(!muns.has(v))SEL.mun.delete(v);}); [...SEL.cls].forEach(v=>{if(!cls.has(v))SEL.cls.delete(v);});
-  const ok=new Set(msOpcoes('mat').map(o=>o.v)); [...SEL.mat].forEach(v=>{if(!ok.has(v))SEL.mat.delete(v);});
-}
-const CARET='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-function msTexto(key){
-  const s=SEL[key]; if(!s.size) return MS[key].todos;
-  if(s.size===1){const v=[...s][0]; if(key==='mat'){const d=DATA.find(x=>String(x.m)===v); return d?`${d.m} – ${d.n}`:v;} return v;}
-  return `${s.size} selecionad${key==='mun'?'os':'as'}`;
-}
-function msRefresh(){Object.keys(MS).forEach(k=>{const r=$(MS[k].id); const b=r.querySelector('.ms-btn'); b.querySelector('.ms-txt').textContent=msTexto(k); b.classList.toggle('on',SEL[k].size>0); b.title=SEL[k].size?msTexto(k)+': '+[...SEL[k]].join(', '):MS[k].todos; if(!r.querySelector('.ms-pop').hidden) msLista(k);});}
-function msLista(key){
-  const r=$(MS[key].id), q=r.querySelector('.ms-q').value.trim().toLowerCase();
-  const ops=msOpcoes(key).filter(o=>!q||o.l.toLowerCase().includes(q));
-  r.querySelector('.ms-list').innerHTML=ops.length?ops.map(o=>`<label class="ms-opt"><input type="checkbox" value="${esc(o.v)}"${SEL[key].has(o.v)?' checked':''}><span title="${esc(o.l)}">${esc(o.l)}</span>${o.n!=null?`<em>${o.n}</em>`:''}</label>`).join(''):`<div class="ms-vazio">${VAZIO?MSG_VAZIO:'Nada encontrado'}</div>`;
-}
-function msFechar(except){Object.keys(MS).forEach(k=>{if(k===except)return;const r=$(MS[k].id);r.querySelector('.ms-pop').hidden=true;r.querySelector('.ms-btn').setAttribute('aria-expanded','false');});}
-function msMudou(key){ if(key!=='mat'){const ok=new Set(msOpcoes('mat').map(o=>o.v));[...SEL.mat].forEach(v=>{if(!ok.has(v))SEL.mat.delete(v);});} msRefresh(); render(); }
-Object.keys(MS).forEach(key=>{
-  const r=$(MS[key].id);
-  r.innerHTML=`<span class="ms-lbl">${MS[key].label}</span><button type="button" class="ms-btn" aria-haspopup="listbox" aria-expanded="false"><span class="ms-txt"></span>${CARET}</button><div class="ms-pop" hidden><input class="ms-q" type="search" placeholder="Buscar ${MS[key].label.toLowerCase()}…" autocomplete="off" aria-label="Buscar ${MS[key].label.toLowerCase()}"><div class="ms-acts"><button type="button" data-a="all">Marcar todos</button><button type="button" data-a="none">Limpar</button></div><div class="ms-list" role="listbox" aria-multiselectable="true"></div></div>`;
-  const btn=r.querySelector('.ms-btn'), pop=r.querySelector('.ms-pop'), q=r.querySelector('.ms-q');
-  btn.addEventListener('click',()=>{const abrir=pop.hidden; msFechar(key); pop.hidden=!abrir; btn.setAttribute('aria-expanded',String(abrir)); if(abrir){q.value='';msLista(key);q.focus();}});
-  q.addEventListener('input',()=>msLista(key));
-  r.querySelector('.ms-list').addEventListener('change',e=>{const c=e.target; if(c.type!=='checkbox')return; c.checked?SEL[key].add(c.value):SEL[key].delete(c.value); msMudou(key);});
-  r.querySelector('.ms-acts').addEventListener('click',e=>{const a=e.target.dataset.a; if(!a)return; if(a==='none') SEL[key].clear(); else {const qq=q.value.trim().toLowerCase(); msOpcoes(key).filter(o=>!qq||o.l.toLowerCase().includes(qq)).forEach(o=>SEL[key].add(o.v));} msLista(key); msMudou(key);});
-});
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.ms'))msFechar();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.ms-pop:not([hidden])')){msFechar();}});
-const filtered=()=>C.filtrar(DATA,SEL);
-
-/* ---------- gráficos ---------- */
-let chCol, chLin, PARETO_M='s';
-const deltaCurto=x=>x>=1e6?(x/1e6).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mi':x>=1e3?Math.round(x/1e3).toLocaleString('pt-BR')+' mil':Math.round(x).toLocaleString('pt-BR');
-function charts(rows){
-  if(!window.Chart) return;
-  Chart.defaults.font.family="'IBM Plex Sans','Segoe UI',Arial,sans-serif";
-  const n=MONTHS.length;
-  const {f,a}=C.serieMensal(rows,n);
-  {const m=C.mediasMensais(f,a);
-   $('colNota').innerHTML=VAZIO?MSG_VAZIO:`Média mensal ${PERIODO}: <b>Faturado ${R(m.mF)}</b> · <b>Arrecadado ${R(m.mA)}</b> · arrecadação média de <b>${P(m.pct)}</b> do faturado (${m.nm} meses)`;}
-  const labels=MESES.map((m,i)=>i===n-1&&PARCIAL?m+'*':m);
-  const tick={color:'#5b6578',font:{family:'IBM Plex Sans',size:12}};
-  const grid={color:'rgba(18,58,122,.08)'};
-  const leg={labels:{color:'#05050D',font:{family:'IBM Plex Sans',size:13}}};
-  if(chCol){chCol.data.labels=labels;chCol.data.datasets[0].data=f;chCol.data.datasets[1].data=a;chCol.update();}
-  else chCol=new Chart($('cCol'),{type:'bar',data:{labels,datasets:[
-    {label:'Faturado',data:f,backgroundColor:'#123A7A',borderRadius:3,maxBarThickness:28},
-    {label:'Arrecadado',data:a,backgroundColor:'#4A86D2',borderRadius:3,maxBarThickness:28}]},
-    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:4}},plugins:{legend:leg,tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${R(c.raw)}`,afterLabel:c=>{const i=c.dataIndex;if(!i)return '';const ant=c.dataset.data[i-1]||0,v=c.raw||0,dv=v-ant;return `   Δ vs ${MESES[i-1]}: ${dv>=0?'+':'−'}${R(Math.abs(dv))}${ant?` (${dv>=0?'+':'−'}${P(Math.abs(dv/ant))})`:''}`;}}}},
-    scales:{x:{ticks:tick,grid:{display:false}},y:{grace:'6%',ticks:{...tick,callback:v=>fmtK(v)},grid}}},
-    plugins:[{id:'espacoDelta',beforeInit(ch){const fit=ch.legend.fit;ch.legend.fit=function(){fit.call(this);this.height+=40;};}},{id:'deltaMes',afterDatasetsDraw(ch){
-      const ctx=ch.ctx, ca=ch.chartArea, ds=ch.data.datasets; if(ds.length<2) return;
-      const mf=ch.getDatasetMeta(0), ma=ch.getDatasetMeta(1), n=ch.data.labels.length;
-      const largura=(ca.right-ca.left)/Math.max(1,n), dec=largura<46?1:2, fs=largura<34?8.5:largura<46?9.5:11;
-      const linhas=[{lbl:'Δ Fat →',cor:'#123A7A',d:C.deltas(ds[0].data),y:ca.top-30},{lbl:'Δ Arr →',cor:'#4A86D2',d:C.deltas(ds[1].data),y:ca.top-13}];
-      ctx.save(); ctx.textBaseline='middle';
-      linhas.forEach(L=>{
-        ctx.font="700 10.5px 'IBM Plex Sans','Segoe UI',Arial,sans-serif"; ctx.fillStyle=L.cor; ctx.textAlign='right'; ctx.fillText(L.lbl,ca.left-6,L.y);
-        ctx.font=`600 ${fs}px 'IBM Plex Sans','Segoe UI',Arial,sans-serif`; ctx.textAlign='center';
-        for(let i=0;i<n;i++){ const x=((mf.data[i]?.x??0)+(ma.data[i]?.x??0))/2;
-          const dv=L.d[i];
-          if(dv==null){ctx.fillStyle='#9aa3b2';ctx.fillText('–',x,L.y);continue;}
-          ctx.fillStyle=dv>=0?'#1f8a70':'#B42318';
-          ctx.fillText((dv>=0?'+':'−')+Math.abs(dv/1e6).toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec}),x,L.y); }
-      });
-      ctx.restore();}}]});
-  /* ---- Pareto 80/20 por macro cluster ---- */
-  const met=PARETO_M, pa=C.pareto(rows,met);
-  const bg=pa.vital.map(v=>v?'#123A7A':'#A9C2E6');
-  const nomeMet=met==='n'?'Matrículas':met==='sv'?'Saldo vencido':'Saldo de conta';
-  $('paretoNota').innerHTML=VAZIO?MSG_VAZIO:pa.n?`<b>${pa.nv} de ${pa.n}</b> macro clusters (${P(pa.pctGrupos)}) concentram <b>${P(pa.pctConc)}</b> ${met==='n'?'das matrículas':'do '+nomeMet.toLowerCase()} · barras escuras = grupo que chega a 80% · clique numa barra para ver as matrículas`:'Sem dados no filtro atual.';
-  if(chLin){const d0=chLin.data.datasets[0];chLin.data.labels=pa.labels;d0.data=pa.valores;d0.backgroundColor=bg;d0.label=nomeMet;chLin.data.datasets[1].data=pa.cum;chLin.update();}
-  else chLin=new Chart($('cLin'),{type:'bar',data:{labels:pa.labels,datasets:[
-    {type:'bar',label:nomeMet,data:pa.valores,backgroundColor:bg,borderRadius:3,maxBarThickness:58,order:2},
-    {type:'line',label:'% acumulado',data:pa.cum,yAxisID:'y2',borderColor:'#E8710A',backgroundColor:'#E8710A',pointRadius:3.5,borderWidth:2,tension:0,order:1}]},
-    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},
-      onClick:(e,els)=>{const el=els.find(x=>x.datasetIndex===0)||els[0]; if(el) abrirPrio(null,null,chLin.data.labels[el.index]);},
-      onHover:(e,els)=>{e.native&&(e.native.target.style.cursor=els.length?'pointer':'default');},
-      plugins:{legend:leg,tooltip:{callbacks:{label:c=>{if(c.datasetIndex===1)return ` % acumulado: ${P(c.raw/100)}`;const t2=sum(c.dataset.data);return PARETO_M==='n'?` ${N(c.raw)} matrículas (${P(t2?c.raw/t2:0)})`:` ${c.dataset.label}: ${R(c.raw)} (${P(t2?c.raw/t2:0)})`;}}}},
-      scales:{x:{ticks:{...tick,autoSkip:false,maxRotation:0,font:{family:'IBM Plex Sans',size:11}},grid:{display:false}},
-        y:{grace:'12%',ticks:{...tick,callback:v=>PARETO_M==='n'?v:fmtK(v)},grid},
-        y2:{position:'right',min:0,max:100,ticks:{...tick,stepSize:20,callback:v=>v+'%'},grid:{display:false}}}},
-    plugins:[{id:'paretoRotulos',afterDatasetsDraw(ch){
-      const ctx=ch.ctx; ctx.save();
-      ctx.textBaseline='bottom'; ctx.textAlign='center';
-      const b=ch.getDatasetMeta(0), l=ch.getDatasetMeta(1);
-      b.data.forEach((bar,i)=>{const v=ch.data.datasets[0].data[i]; ctx.fillStyle='#123A7A'; ctx.font="600 10.5px 'IBM Plex Sans','Segoe UI',Arial,sans-serif";
-        ctx.fillText(PARETO_M==='n'?N(v):deltaCurto(v),bar.x,bar.y-3);});
-      l.data.forEach((pt,i)=>{const v=ch.data.datasets[1].data[i]; ctx.fillStyle='#C2560C'; ctx.font="600 10px 'IBM Plex Sans','Segoe UI',Arial,sans-serif";
-        const by=b.data[i]?b.data[i].y-15:pt.y; ctx.fillText(P(v/100),pt.x,Math.min(pt.y-6,by));});
-      ctx.restore();}}]});
+function filtered(){const q=F.q.trim().toLowerCase();return ROWS.filter(r=>(!F.mc||r.mc===F.mc)&&(!F.resp||r.resp===F.resp)&&(!F.ac||r.ac===F.ac)&&(!F.st||(F.st==='—'?!stOf(r):stOf(r)===F.st))&&(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q)))}
+function fillSel(id,vals,lbl){const s=$(id),cur=s.value;s.innerHTML='<option value="">'+lbl+'</option>'+vals.map(v=>'<option>'+esc(v)+'</option>').join('');s.value=vals.includes(cur)?cur:''}
+function buildFilters(){
+  const uniq=k=>[...new Set(ROWS.map(r=>r[k]))];
+  fillSel('fMc',uniq('mc').sort(),'Todos');
+  fillSel('fResp',uniq('resp').sort((a,b)=>(RESP_ORD.indexOf(a)+99*(RESP_ORD.indexOf(a)<0))-(RESP_ORD.indexOf(b)+99*(RESP_ORD.indexOf(b)<0))),'Todos');
+  fillSel('fAc',ACOES.map(a=>a.k).filter(k=>ROWS.some(r=>r.ac===k)),'Todas');
+  fillSel('fSt',[...STS,'—'],'Todos');
 }
 
-/* ---------- cartões ---------- */
-function kpis(rows){
-  const t=C.totais(rows,MONTHS.length), {F,A,S,fm,am,p}=t, nFat=t.nFat;
-  const ref=$('refMes').textContent, mesLbl=ref.charAt(0)+ref.slice(1).toLowerCase();
-  $('refNote').textContent=VAZIO?MSG_VAZIO:PARCIAL?`Mês parcial: ${nFat} de ${rows.length} matrículas faturadas`:`${nFat} de ${rows.length} matrículas faturadas no mês`;
-  const curto=v=>{const a=Math.abs(v);return a>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mil':R(v);};
-  const mi=v=>'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' Mi';
-  const D=(x)=>VAZIO?VZ:x;
-  $('kpis').innerHTML=`
-  <div class="kb-row">
-    <div class="kb-head"><span class="kb-l">ARREC x FAT. ACUMULADO <small>${VAZIO?'':'· '+PERIODO}</small></span><span class="kb-v" title="${VAZIO?MSG_VAZIO:`Arrecadado ${R(A)} de faturado ${R(F)}`}">${VAZIO?VZ:`${mi(A)} de ${mi(F)} · <b>${P(p)}</b>`}</span></div>
-    <div class="kb-wrap" tabindex="0" data-tip="${VAZIO?MSG_VAZIO:`Arrecadado ${R(A)} de ${R(F)} faturado · faltam ${R(t.falta)} para 100%`}"><div class="kb-track kb-acc" role="img" aria-label="${VAZIO?MSG_VAZIO:`Arrecadado acumulado ${P(p)} do faturado`}"><i class="m2" style="width:${VAZIO?0:Math.min(100,p*100)}%"></i></div></div>
-  </div>
+/* ---------- render ---------- */
+function render(){const L=filtered();renderKpis(L);renderResps(L);renderCharts(L);renderFila(L);renderCons()}
+const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
+
+function renderKpis(L){
+  const mi=Math.max(0,+META.ref.slice(5,7)-1);
+  const fm=sum(L,r=>r.f[r.f.length-1]),am=sum(L,r=>r.a[r.a.length-1]);
+  const nM=L[0]?L[0].f.length:mi+1,fy=sum(L,r=>r.f.reduce((x,y)=>x+(y||0),0)),ay=sum(L,r=>r.a.reduce((x,y)=>x+(y||0),0));
+  const acc=L.filter(r=>sev(r)>=2),ven=L.filter(r=>r.spv==='Vencida em aberto');
+  const feitos=acc.filter(r=>['Acionado','Em negociação','Regularizado'].includes(stOf(r))).length;
+  const p=fy?ay/fy:0;
+  $('kpis').innerHTML=`<div class="kb-head"><div class="kb-l">Arrecadação x Faturamento <small>· acumulado ${META.ref.slice(0,4)} (jan–${MESES[nM-1].toLowerCase()}) · ${L.length} matrículas no filtro</small></div><div class="kb-v">${brk(ay)} de ${brk(fy)} <b>${pct(p)}</b></div></div>
+  <div class="kb-acc"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i><em>${pct(p)}</em></div>
   <div class="kb-cards">
-    <div class="kb-card fat"><div class="lbl">Faturado do mês${VAZIO?'':' · '+mesLbl}</div><div class="val">${D(R(fm))}</div><div class="note">${VAZIO?MSG_VAZIO:`${nFat} de ${rows.length} matrículas faturadas${PARCIAL?' · mês parcial':''}`}</div></div>
-    <div class="kb-card arr"><div class="lbl">Arrecadado do mês${VAZIO?'':' · '+mesLbl}</div><div class="val">${D(R(am))}</div><div class="note">${VAZIO?VZ:`<b>${P(t.pm)}</b> do faturado do mês${t.pm>1?' · inclui faturas anteriores e parcelamentos':''}`}</div></div>
-    <div class="kb-card sal"><div class="lbl">Saldo em aberto · saldo de conta</div><div class="val" title="${D(R(S))}">${D(curto(S))}</div><div class="note">${VAZIO?VZ:`parcelado ${curto(t.SP)} · ${N(t.qv)} faturas em aberto · ${N(t.pq)} parcelas futuras`}</div></div>
-    <div class="kb-card ven${VAZIO?'':' click'}"${VAZIO?'':' role="button" tabindex="0" aria-haspopup="dialog" data-open="ven" title="Ver as matrículas com saldo vencido"'}><div class="kb-top"><div class="lbl">Saldo vencido</div>${VAZIO?'':`<button class="dl dl-ven" type="button" data-dl="VENCIDO" title="Baixar matrículas com saldo vencido em Excel" aria-label="Baixar as matrículas com saldo vencido em Excel">${ICON_DL}</button>`}</div><div class="val" title="${D(R(t.SV))}">${D(curto(t.SV))}</div><div class="note">${VAZIO?VZ:`<b>${P(t.pctSV)}</b> do saldo de conta · ${N(t.nSV)} matrículas com vencido · <span class="go2">ver lista ›</span>`}</div></div>
-  </div>
-  <div class="kb-foot">
-    <span${VAZIO?'':' class="click" role="button" tabindex="0" data-xls="base" title="Baixar em Excel as matrículas do filtro atual"'}>Matrículas <b>${D(N(rows.length))}</b>${VAZIO?'':' ⤓'}</span>
-    <span${VAZIO?'':' class="click" role="button" tabindex="0" aria-haspopup="dialog" data-open="cad"'}>Atualização cadastral <b>${D(N(t.nCad))}</b>${VAZIO?'':' matrículas ›'}</span>
+   <button type="button" class="kb-card c1" data-card="fat"><div class="lbl">Faturado em ${MESES_L[mi]}</div><div class="val">${brk(fm)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)}</div><div class="go">Ver matrículas ›</div></button>
+   <button type="button" class="kb-card c2" data-card="arr"><div class="lbl">Arrecadado em ${MESES_L[mi]}</div><div class="val">${brk(am)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)} · Diferença: <b>${brk(fm-am)}</b></div><div class="go">Ver matrículas ›</div></button>
+   <button type="button" class="kb-card c3" data-card="sal"><div class="lbl">Saldo de conta</div><div class="val">${brk(sum(L,r=>r.s))}</div><div class="note">${sum(L,r=>r.q).toLocaleString('pt-BR')} faturas em aberto · saldo de ${esc(META.saldo)}</div><div class="go">Ver matrículas ›</div></button>
+   <button type="button" class="kb-card c4" data-card="ven"><div class="lbl">Vencidas em aberto</div><div class="val">${brk(sum(ven,r=>r.s))}</div><div class="note">${ven.length} matrículas</div><div class="go">Ver matrículas ›</div></button>
   </div>`;
+}
+
+const SEL={};
+const selOf=k=>SEL[k]??=new Set(ACOES.filter(a=>a.sev>=2).map(a=>a.k));
+const selRows=k=>filtered().filter(r=>r.resp===k&&selOf(k).has(r.ac));
+const nSel=g=>g.rows.filter(r=>selOf(g.k).has(r.ac)).length;
+/* sem saldo vencido não há cobrança direta: passa para Monitoramento */
+function ajusta(rows){rows.forEach(r=>{if(r.ac==='Cobrança direta'&&sv(r)<=0.01){r.ac='Monitoramento';r.reb=true}})}
+function groups(L){
+  const g={};L.forEach(r=>{(g[r.resp]??=[]).push(r)});
+  return Object.keys(g).sort((a,b)=>{const ia=RESP_ORD.indexOf(a),ib=RESP_ORD.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)}).map(k=>({k,rows:g[k]}));
+}
+function renderResps(L){
+  const G=groups(L);
+  $('resps').innerHTML=G.length?G.map(g=>{
+    const cmc={};g.rows.forEach(r=>cmc[r.mc]=(cmc[r.mc]||0)+1);const mcs=Object.keys(cmc).sort((x,y)=>cmc[y]-cmc[x]||x.localeCompare(y)).map(m=>m.replace(/^\d+\.\s*/,'')).join(' · ');
+    const acc=g.rows.filter(r=>sev(r)>=2);
+    const cnt={};acc.forEach(r=>{const s=stOf(r);cnt[s]=(cnt[s]||0)+1});
+    const lines=ACOES.filter(a=>a.sev>=1).map(a=>{const R=g.rows.filter(r=>r.ac===a.k);if(!R.length)return'';
+      return `<div class="rc-row"><input type="checkbox" class="rc-ck" data-resp="${esc(g.k)}" data-ac="${esc(a.k)}" ${selOf(g.k).has(a.k)?'checked':''} aria-label="Incluir ${esc(a.k)} na mensagem e no Excel" title="Incluir na mensagem e no Excel"><button class="rc-l" type="button" data-resp="${esc(g.k)}" data-ac="${esc(a.k)}" aria-label="${esc(a.k)}: ${esc(CRIT[a.k]||'')} Clique para ver as matrículas."><i style="background:${COR[a.sev]}"></i><span>${esc(a.k)}</span><b>${R.length}</b><small>${brk(sum(R,r=>r.s))}</small></button></div>`}).join('');
+    const trk=acc.length?STS.map(s=>cnt[s]?`<span style="width:${cnt[s]/acc.length*100}%;background:${STCOR[s]}" title="${s}: ${cnt[s]}"></span>`:'').join(''):'';
+    return `<div class="rc"><div class="rc-h"><b>${esc(mcs)}</b><small>${esc(g.k)} · ${g.rows.length} matr.</small></div><div class="rc-b">
+      ${lines||'<div class="empty" style="padding:6px">Nada a acionar neste filtro</div>'}
+      <div class="rc-p"><div>A acionar: <b style="color:var(--preto)">${acc.length}</b> · saldo ${brk(sum(acc,r=>r.s))}</div>
+      ${acc.length?`<div class="trk">${trk}</div><div>${STS.filter(s=>cnt[s]).map(s=>`<span class="ac s-${s.split(' ')[0]}">${s} ${cnt[s]}</span>`).join(' &nbsp; ')}</div>`:''}</div>
+      <div class="rc-a"><button class="btn sm or" type="button" data-msg="${esc(g.k)}">Mensagem (${nSel(g)})</button><button class="btn sm ghost" type="button" data-xls="${esc(g.k)}">Excel (${nSel(g)})</button></div>
+    </div></div>`}).join(''):'<div class="empty">Nenhuma matrícula no filtro.</div>';
+}
+
+let chCol=null,chMat=null;
+const mi1=v=>(v>=0?'+':'−')+Math.abs(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const brs=v=>{const a=Math.abs(v||0);return a>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?Math.round(v/1e3).toLocaleString('pt-BR')+' mil':Math.round(v).toLocaleString('pt-BR')};
+/* linhas Δ acima das colunas */
+const deltaPlug={id:'delta',afterDraw(c){const d=c.data.datasets;if(!d[0])return;const x=c.scales.x,g=c.ctx,top=c.chartArea.top;
+  g.save();g.font='700 11px "IBM Plex Sans",sans-serif';g.textAlign='center';g.textBaseline='middle';
+  [[0,'Δ Fat →',top-30],[1,'Δ Arr →',top-13]].forEach(([k,lab,y])=>{
+    g.textAlign='right';g.fillStyle=k?'#4A86D2':'#123A7A';g.fillText(lab,x.left-4,y);g.textAlign='center';
+    d[k].data.forEach((v,i)=>{const px=x.getPixelForValue(i);if(!i){g.fillStyle='#8a93a3';g.fillText('–',px,y);return}
+      const df=v-d[k].data[i-1];g.fillStyle=df>=0?'#1f8a70':'#B42318';g.fillText(mi1(df),px,y)})});
+  g.restore()}};
+/* rótulos de valor no Pareto */
+const paretoPlug={id:'plab',afterDatasetsDraw(c){const g=c.ctx;g.save();g.textAlign='center';
+  const b=c.getDatasetMeta(1),l=c.getDatasetMeta(0);
+  b.data.forEach((el,i)=>{const v=c.data.datasets[1].data[i];g.font='700 10.5px "IBM Plex Sans",sans-serif';g.fillStyle='#123A7A';g.fillText(mMat==='n'?String(v):brs(v),el.x,el.y-5)});
+  l.data.forEach((el,i)=>{const v=c.data.datasets[0].data[i];g.font='700 10.5px "IBM Plex Sans",sans-serif';g.fillStyle='#C2560C';g.fillText(v.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',el.x,el.y-9)});
+  g.restore()}};
+function renderCharts(L){
+  if(!window.Chart)return;
+  const n=ROWS[0]?ROWS[0].f.length:11,lab=MESES.slice(0,n);
+  const fa=lab.map((_,i)=>sum(L,r=>r.f[i])),ar=lab.map((_,i)=>sum(L,r=>r.a[i]));
+  const tk={callback:v=>'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi'};
+  if(chCol)chCol.destroy();
+  chCol=new Chart($('cCol'),{type:'bar',data:{labels:lab,datasets:[{label:'Faturado',data:fa,backgroundColor:'#123A7A',borderRadius:2,categoryPercentage:.7,barPercentage:.9},{label:'Arrecadado',data:ar,backgroundColor:'#4A86D2',borderRadius:2,categoryPercentage:.7,barPercentage:.9}]},
+    plugins:[deltaPlug],options:{maintainAspectRatio:false,layout:{padding:{top:40}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw),afterBody:it=>{const i=it[0].dataIndex;return fa[i]?'Arrecadado / faturado: '+pct(ar[i]/fa[i]):''}}}},
+    scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:tk}}}});
+  const mf=fa.reduce((a,b)=>a+b,0)/n,ma=ar.reduce((a,b)=>a+b,0)/n,y=META.ref.slice(0,4);
+  $('lblCol').textContent=`Mensal jan–${MESES[n-1].toLowerCase()}/${y} · Δ = diferença vs mês anterior (R$ mi)`;
+  $('colNota').innerHTML=`Média mensal jan–${MESES[n-1].toLowerCase()}/${y}: <b>Faturado ${brl(mf)}</b> · <b>Arrecadado ${brl(ma)}</b> · arrecadação média de <b>${pct(mf?ma/mf:0)}</b> do faturado (${n} meses)`;
+  /* Pareto por macro cluster */
+  const val=r=>mMat==='n'?1:mMat==='sv'?sv(r):r.s;
+  const agg={};L.forEach(r=>{agg[r.mc]=(agg[r.mc]||0)+val(r)});
+  const ks=Object.keys(agg).filter(k=>agg[k]>0).sort((a,b)=>agg[b]-agg[a]);
+  const vs=ks.map(k=>agg[k]),tot=vs.reduce((a,b)=>a+b,0);
+  let ac=0;const cum=vs.map(v=>(ac+=v,tot?ac/tot*100:0));
+  const nDark=Math.max(1,cum.findIndex(c=>c>=80)+1);
+  const nome={s:'Saldo de conta',sv:'Saldo vencido',n:'Matrículas'}[mMat];
+  if(chMat)chMat.destroy();
+  chMat=new Chart($('cMat'),{data:{labels:ks,datasets:[
+    {type:'line',label:'% acumulado',data:cum,yAxisID:'y1',borderColor:'#E8710A',backgroundColor:'#E8710A',pointRadius:4,borderWidth:2,order:0},
+    {type:'bar',label:nome,data:vs,yAxisID:'y',backgroundColor:ks.map((_,i)=>i<nDark?'#123A7A':'#A9C4E8'),borderRadius:2,order:1}]},
+    plugins:[paretoPlug],options:{maintainAspectRatio:false,layout:{padding:{top:14}},
+    plugins:{legend:{position:'top',labels:{boxWidth:28,boxHeight:12}},tooltip:{callbacks:{label:c=>c.datasetIndex===0?'% acumulado: '+c.raw.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':nome+': '+(mMat==='n'?c.raw+' matrículas':brl(c.raw))}}},
+    scales:{x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:0,font:{size:11},callback:function(v){const s=this.getLabelForValue(v).replace(/^\d+\.\s*/,'');return s.length>14?s.slice(0,13)+'…':s}}},
+      y:{beginAtZero:true,grace:'8%',ticks:mMat==='n'?{precision:0}:tk},y1:{position:'right',min:0,max:100,grid:{display:false},ticks:{callback:v=>v+'%'}}},
+    onClick:(e,el)=>{const p=el.find(x=>x.datasetIndex===1)||el[0];if(!p)return;F.mc=ks[p.index];syncF();vFila=0;setSeg('segFila','v','0');render();$('tFila').scrollIntoView({behavior:'smooth',block:'start'})}}});
+  const pd=cum[nDark-1]||0;
+  $('paretoNota').innerHTML=ks.length?`<b>${nDark} de ${ks.length}</b> macro clusters (${pct(nDark/ks.length)}) concentram <b>${pct(pd/100)}</b> ${mMat==='n'?'das matrículas':mMat==='sv'?'do saldo vencido':'do saldo de conta'} · barras escuras = grupo que chega a 80% · clique numa barra para ver as matrículas${mMat==='sv'?' · saldo vencido estimado = saldo de conta menos parcelamento e fatura ainda a vencer':''}`:'Sem valores neste filtro.';
+}
+
+const ytd=x=>x.reduce((p,v)=>p+(v||0),0);
+function filaRows(L){
+  const so={ay:(a,b)=>ytd(b.a)-ytd(a.a),fy:(a,b)=>ytd(b.f)-ytd(a.f),pc:(a,b)=>(ytd(b.a)/(ytd(b.f)||1))-(ytd(a.a)/(ytd(a.f)||1)),am:(a,b)=>b.a.at(-1)-a.a.at(-1),s:(a,b)=>b.s-a.s};
+  const R=L.filter(r=>ytd(r.a)>0||ytd(r.f)>0).sort(so.ay);
+  const top=vFila?R.slice(0,vFila):R;
+  return sortK==='ay'?top:top.slice().sort(so[sortK]||so.ay);
+}
+function renderFila(L){
+  const all=L.filter(r=>ytd(r.a)>0||ytd(r.f)>0),R=filaRows(L);
+  const ta=sum(all,r=>ytd(r.a)),ra=sum(R,r=>ytd(r.a)),rf=sum(R,r=>ytd(r.f));
+  const n=L[0]?L[0].f.length:11,y=META.ref.slice(0,4);
+  $('lblFila').textContent=`${vFila?'Top '+Math.min(vFila,all.length)+' de '+all.length:all.length+' matrículas'} · ${pct(ta?ra/ta:0)} da arrecadação de jan–${MESES[n-1].toLowerCase()}/${y}`;
+  const th=(k,t,c='')=>`<th class="${c}" ${k?`data-sort="${k}" style="cursor:pointer"`:''}>${t}${sortK===k?' ▾':''}</th>`;
+  if(!R.length){$('tFila').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula neste filtro.</td></tr></tbody>';return}
+  const mx=Math.max(...R.map(r=>ytd(r.a)),1);
+  $('tFila').innerHTML=`<thead><tr><th class="n">#</th>${th('','Matrícula')}${th('','Cliente')}${th('','Macro cluster')}${th('','Responsável')}${th('','Ação')}${th('fy','Faturado '+y,'n')}${th('ay','Arrecadado '+y,'n')}${th('pc','% arrec.','n')}${th('am','Arrec. '+MESES[n-1].toLowerCase(),'n')}${th('s','Saldo','n')}${th('','Acionamento')}</tr></thead><tbody>`+
+  R.map((r,i)=>{const fy=ytd(r.f),ay=ytd(r.a),p=fy?ay/fy:0,st=stOf(r),s=sev(r);
+    return `<tr class="rk" tabindex="0" data-m="${r.m}"><td class="n" style="color:var(--muted)">${i+1}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${s}">${esc(r.ac)}</span></td>
+    <td class="n">${brl(fy)}</td><td class="n"><div class="ab"><i style="width:${ay/mx*100}%"></i><span>${brl(ay)}</span></div></td><td class="n ${p<.7?'pl':p<.95?'pm':'pk'}">${pct(p)}</td><td class="n">${brl(r.a.at(-1))}</td><td class="n">${brl(r.s)}</td>
+    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
+  `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(rf)}</td><td class="n">${brl(ra)}</td><td class="n">${pct(rf?ra/rf:0)}</td><td class="n">${brl(sum(R,r=>r.a.at(-1)))}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
+}
+function respTab(){const g={};ROWS.forEach(r=>{if(r.resp==='Sem responsável')return;(g[r.resp]??={})[r.mc]=((g[r.resp]||{})[r.mc]||0)+1});return Object.keys(g).sort((a,b)=>RESP_ORD.indexOf(a)-RESP_ORD.indexOf(b)).map(k=>'<tr><td>'+esc(Object.keys(g[k]).sort((x,y)=>g[k][y]-g[k][x]).join(' · '))+'</td><td><b>'+esc(k)+'</b></td></tr>').join('')}
+function renderCrit(){
+  const sem=ROWS.filter(r=>r.resp==='Sem responsável');
+  const semMc=[...new Set(sem.map(r=>r.mc))].join(', ');
+  $('crit').innerHTML=`<div><h3>Ação pelo perfil de pagamento</h3><table><tbody>
+   <tr><td>Antecipado (pagou antes do vencimento)</td><td><span class="pill p0">Adimplente</span></td></tr>
+   <tr><td>Em dia (0 dia)</td><td><span class="pill p0">Adimplente</span></td></tr>
+   <tr><td>Atraso leve (1 a 15 dias)</td><td><span class="pill p1">Monitoramento</span></td></tr>
+   <tr><td>Atraso moderado (16 a 30 dias)</td><td><span class="pill p3">Análise interna</span></td></tr>
+   <tr><td>Atraso crítico (mais de 30 dias)</td><td><span class="pill p4">Cobrança direta</span></td></tr>
+   <tr><td>Sem pagamento no histórico</td><td><span class="pill p2">Inadimplência</span></td></tr></tbody></table>
+   <p style="margin:6px 0 0">Atraso = média de dias entre pagamento e vencimento. <b>A acionar</b> = cobrança direta, análise interna e inadimplência; <b>Monitoramento</b> só acompanha. Na planilha os nomes originais continuam (Acionamento cliente, Acionamento interno, Verificar pagamento, Radar, Sem Ação); o painel converte na leitura.</p></div>
+  <div><h3>Responsável pelo macro cluster</h3><table><tbody>${respTab()}</tbody></table><p style="margin:6px 0 0">Conforme a coluna Responsavel da planilha.</p></div>
+  <div><h3>Leia antes de acionar</h3><ul>
+   <li><b>${sem.length} matrículas sem responsável</b> (${esc(semMc)}): a regra da planilha não cobre esses macro clusters. Defina quem aciona.</li>
+   <li>O <b>status do acionamento</b> é registrado aqui no painel ${dbOk?'e fica <b>compartilhado</b> com quem abre o painel':'<b>só neste navegador</b> (armazenamento compartilhado indisponível agora)'}; ele não volta para a planilha.</li>
+   <li>Mês ${esc(META.ref.slice(5,7))}/${esc(META.ref.slice(0,4))} ainda em aberto: faturamento e arrecadação do mês são parciais. Saldo de conta de ${esc(META.saldo)}.</li>
+   ${ROWS.some(r=>r.reb)?`<li><b>${ROWS.filter(r=>r.reb).length} matrículas saíram de Cobrança direta para Monitoramento</b> por não terem saldo vencido (estimado). Sem valor vencido, não há o que cobrar agora; elas seguem acompanhadas.</li>`:''}
+   ${AC_DERIV?`<li><b>${AC_DERIV} matrículas vieram com a coluna Ação vazia, com erro ou com um nome diferente</b>; o painel definiu a ação pelo Status Arrecadação. Vale conferir a fórmula da coluna Ação na planilha.</li>`:''}
+   <li>Base: <b>${esc(META.arquivo)}</b> (${ROWS.length} matrículas).</li></ul></div>`;
+}
+
+/* ---------- detalhe e registro ---------- */
+let cur=null;
+function openDet(m){
+  const r=ROWS.find(x=>x.m==m);if(!r)return;cur=r;const s=sev(r),x=ACION[r.m]||{};
+  const dlg=$('dlg');dlg.style.setProperty('--lvl',COR[s]);
+  $('dTit').textContent=r.m+' · '+r.n;
+  $('dSub').textContent=`${r.mc} · ${r.resp} · ${r.cl} · ${r.sub} · ${r.b}, ${r.c} · ${r.sit}`;
+  const mx=Math.max(1,...r.f,...r.a);
+  const hist=(x.h||[]).slice().reverse();
+  $('dBody').innerHTML=`<div class="dstats">
+   <div class="ds"><div class="l">Ação</div><div class="v"><span class="pill p${s}">${esc(r.ac)}</span></div></div>
+   <div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(r.s)}</div></div>
+   <div class="ds"><div class="l">Faturas em aberto</div><div class="v">${r.q} <small style="font-weight:500;color:var(--muted)">NFC ${r.nfc} · NFA ${r.nfa} · Parc ${r.pq}</small></div></div>
+   <div class="ds"><div class="l">Saldo parcelado</div><div class="v">${brl(r.sp)}</div></div>
+   <div class="ds"><div class="l">Status arrecadação</div><div class="v" style="font-size:14px">${esc(r.st)}</div></div>
+   <div class="ds"><div class="l">Pagto x vencimento</div><div class="v">${r.dpv==null?'—':r.dpv.toLocaleString('pt-BR')+' dias'} <small style="font-weight:500;color:var(--muted)">dia médio ${r.dmp??'—'}</small></div></div>
+   <div class="ds"><div class="l">Próx. vencimento</div><div class="v" style="font-size:14px">${dbr(r.pv)} · ${esc(r.spv)}</div></div>
+   <div class="ds"><div class="l">Último pagto no mês</div><div class="v" style="font-size:14px">${r.pg?dbr(r.pg)+' · '+esc(r.tp):'—'}</div></div></div>
+  <div class="panel"><div class="ph"><h2 style="font-size:14px">Mês a mês</h2><span><i style="display:inline-block;width:10px;height:6px;background:var(--marinho)"></i> faturado &nbsp; <i style="display:inline-block;width:10px;height:6px;background:var(--azul-claro)"></i> arrecadado</span></div><div class="mm">
+   ${r.f.map((f,i)=>`<div class="mm-r"><b>${MESES[i]}</b><div class="mm-b"><i class="f" style="width:${Math.max(0,f)/mx*100}%"></i><i class="a" style="width:${Math.max(0,r.a[i])/mx*100}%"></i></div><span>${brl(f)}</span><span style="color:var(--azul)">${brl(r.a[i])}</span></div>`).join('')}</div></div>
+  ${r.reb?`<div class="ds" style="border-left:4px solid var(--a1)"><div class="l">Ação ajustada</div><div>Na planilha está como <b>Cobrança direta</b> (paga em média mais de 30 dias após o vencimento), mas não há saldo vencido. O painel deixa em <b>Monitoramento</b>.</div></div>`:''}
+  ${r.obs?`<div class="ds"><div class="l">Observação na planilha</div><div>${esc(r.obs)}</div></div>`:''}
+  <div class="panel form"><div class="ph"><h2 style="font-size:14px">Registrar acionamento</h2><span>${dbOk?'Compartilhado com a equipe':'Salvo só neste navegador'}</span></div>
+   <div class="fg">
+    <label>Status<select id="aSt">${['',...STS].map(o=>`<option value="${o}" ${o===(x.st||'')?'selected':''}>${o||'— (sem registro)'}</option>`).join('')}</select></label>
+    <label>Data do acionamento<input type="date" id="aDa" value="${esc(x.da||'')}"></label>
+    <label>Canal<select id="aCa">${['','E-mail','Teams','Telefone','WhatsApp','Visita','Reunião'].map(o=>`<option ${o===(x.canal||'')?'selected':''} value="${o}">${o||'—'}</option>`).join('')}</select></label>
+    <label>Acionado (quem recebeu)<input id="aQm" value="${esc(x.qm||'')}" placeholder="Ex.: síndico, gestor do contrato, responsável do macro cluster"></label>
+   </div>
+   <label class="fl">O que foi feito<textarea id="aObs" placeholder="Ex.: enviada a fila por e-mail, cobrado o pagamento da fatura de novembro">${esc(x.obs||'')}</textarea></label>
+   <div class="fg">
+    <label>Data do retorno<input type="date" id="aDr" value="${esc(x.dr||'')}"></label>
+    <label>Previsão de pagamento<input type="date" id="aPv" value="${esc(x.prev||'')}"></label>
+   </div>
+   <label class="fl">Retorno do acionamento<textarea id="aRet" placeholder="O que responderam: promessa de pagamento, contestação, pedido de parcelamento…">${esc(x.ret||'')}</textarea></label>
+   <div class="row"><button class="btn" id="aSave" type="button" ${canWrite?'':'disabled'}>Salvar registro</button><span id="aMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div>
+   ${hist.length?`<div class="l" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Histórico</div><ol class="hist" reversed>${hist.map(h=>`<li><b>${esc(h.st||'—')}</b> · ${new Date(h.at).toLocaleString('pt-BR')} · ${esc(names[h.by]||'')}${h.da?' · acionado '+dbr(h.da):''}${h.obs?' — '+esc(h.obs):''}${h.ret?' · <b>Retorno'+(h.dr?' '+dbr(h.dr):'')+':</b> '+esc(h.ret):''}</li>`).join('')}</ol>`:''}</div>`;
+  if(!dlg.open)dlg.showModal();
+  $('aSave').onclick=save;
+  $('aSt').onchange=e=>{if(['Acionado','Em negociação'].includes(e.target.value)&&!$('aDa').value)$('aDa').value=hoje()};
+  $('aRet').oninput=()=>{if($('aRet').value.trim()&&!$('aDr').value)$('aDr').value=hoje()};
+  resolveNames(hist.map(h=>h.by));
+}
+const hoje=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+async function resolveNames(ids){
+  ids=[...new Set(ids.filter(i=>i&&!(i in names)))];if(!ids.length||!user)return;
+  try{const ps=await user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'');renderCons();if(cur&&$('dlg').open&&$('dBody').querySelector('.form')&&!document.activeElement?.closest?.('.form'))openDet(cur.m)}catch(e){}
+}
+const FLD=['st','da','canal','qm','obs','dr','prev','ret'];
+async function save(){
+  const r=cur;if(!r)return;
+  const v={st:$('aSt').value,da:$('aDa').value,canal:$('aCa').value,qm:$('aQm').value.trim(),obs:$('aObs').value.trim(),dr:$('aDr').value,prev:$('aPv').value,ret:$('aRet').value.trim()};
+  const old=ACION[r.m]||{};if(FLD.every(k=>(old[k]||'')===v[k])){toast('Nada mudou.');return}
+  if(v.st&&v.st!=='Pendente'&&!v.da)v.da=hoje();
+  const at=Date.now(),h=[...(old.h||[]),{...v,by:uid||'',at}].slice(-15);
+  const doc={m:r.m,...v,by:uid||'',at,h};
+  $('aSave').disabled=true;$('aMsg').textContent='Salvando…';
+  try{
+    if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);
+    ACION[r.m]=doc;if(!dbOk)lsSet();
+    toast('Acionamento registrado: '+(v.st||'sem status'));render();openDet(r.m);
+  }catch(e){
+    $('aSave').disabled=false;
+    if(e&&e.code==='invalid_argument'){canWrite=false;$('aMsg').textContent='Você só tem acesso de leitura neste painel.'}
+    else $('aMsg').textContent='Não foi possível salvar agora ('+(e&&e.code||'erro')+'). Tente de novo.';
+  }
+}
+
+/* ---------- lista dos cartões ---------- */
+const CARDS={
+  fat:{t:'Faturado no mês',sub:'Matrículas com faturamento no mês, do maior para o menor',f:r=>r.f.at(-1)>0,o:(a,b)=>b.f.at(-1)-a.f.at(-1),lvl:'#123A7A'},
+  arr:{t:'Arrecadado no mês',sub:'Diferença = faturado − arrecadado no mês · maiores diferenças primeiro',f:r=>r.f.at(-1)>0||r.a.at(-1)>0,o:(a,b)=>(b.f.at(-1)-b.a.at(-1))-(a.f.at(-1)-a.a.at(-1)),lvl:'#4A86D2'},
+  sal:{t:'Saldo de conta',sub:'Matrículas com saldo em aberto, do maior para o menor',f:r=>r.s>0,o:(a,b)=>b.s-a.s,lvl:'#C2560C'},
+  ven:{t:'Vencidas em aberto',sub:'Situação do próximo vencimento = vencida em aberto',f:r=>r.spv==='Vencida em aberto',o:(a,b)=>b.s-a.s,lvl:'#B42318'},
+  aci:{t:'Acionamento',sub:'Matrículas a acionar (cobrança direta, análise interna e inadimplência)',f:r=>sev(r)>=2,o:(a,b)=>sev(b)-sev(a)||b.s-a.s,lvl:'#2A60B8'}};
+let LST=null;
+function openList(k){
+  const c=typeof k==='object'?k:CARDS[k];if(!c)return;const base=filtered().filter(c.f).sort(c.o);LST={k,base,q:'',st:''};
+  cur=null;const dlg=$('dlg');dlg.style.setProperty('--lvl',c.lvl);
+  $('dTit').textContent=c.t;$('dSub').textContent=c.sub+(F.mc||F.resp||F.ac||F.st||F.q?' · respeitando os filtros do painel':'');
+  const chips=(k==='aci'||c.chips)?['',...STS]:[];
+  $('dBody').innerHTML=`<div class="dstats" id="lStats"></div>
+   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="lQ" placeholder="Buscar matrícula ou cliente nesta lista" autocomplete="off" style="flex:1 1 240px">
+   ${chips.length?`<div class="seg" id="lSeg">${chips.map(s=>`<button type="button" data-s="${s}" class="${s?'':'on'}">${s||'Todos'}</button>`).join('')}</div>`:''}
+   <button class="btn sm ghost" id="lXls" type="button">Baixar em Excel</button></div>
+   <div class="panel" style="padding:0"><div class="tw" style="max-height:56vh;overflow:auto"><table id="lTab"></table></div></div>`;
+  $('lQ').oninput=e=>{LST.q=e.target.value.toLowerCase();drawList()};
+  if($('lSeg'))$('lSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;LST.st=b.dataset.s;setSeg('lSeg','s',LST.st);drawList()};
+  $('lXls').onclick=()=>xls(listRows(),c.t);
+  $('lTab').onclick=e=>{const tr=e.target.closest('tr.rk');if(tr){LST.back=true;openDet(tr.dataset.m)}};
+  $('lTab').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();LST.back=true;openDet(tr.dataset.m)}};
+  drawList();if(!dlg.open)dlg.showModal();
+}
+function listRows(){const{base,q,st}=LST;return base.filter(r=>(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q))&&(!st||stOf(r)===st))}
+function drawList(){
+  const R=listRows(),fm=sum(R,r=>r.f.at(-1)),am=sum(R,r=>r.a.at(-1));
+  $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Faturado no mês</div><div class="v">${brl(fm)}</div></div><div class="ds"><div class="l">Arrecadado no mês</div><div class="v">${brl(am)}</div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div>`;
+  if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
+  $('lTab').innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Ação</th><th>Próx. venc.</th><th class="n">Fat. mês</th><th class="n">Arr. mês</th><th class="n">Diferença</th><th class="n">Saldo</th><th>Acionamento</th></tr></thead><tbody>`+
+   R.map(r=>{const st=stOf(r),d=r.f.at(-1)-r.a.at(-1);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${dbr(r.pv)} <small style="color:var(--muted)">${esc(r.spv)}</small></td><td class="n">${brl(r.f.at(-1))}</td><td class="n">${brl(r.a.at(-1))}</td><td class="n" style="color:${d>0?'var(--a4)':'#1f8a70'}">${brl(d)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(fm)}</td><td class="n">${brl(am)}</td><td class="n">${brl(fm-am)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
+}
+
+/* ---------- consolidado de acionamentos ---------- */
+let vCons='atual',fCons='';
+const diasDe=d=>d?Math.floor((Date.parse(hoje())-Date.parse(d))/864e5):null;
+/* pagamento identificado na base depois da data do acionamento: vira retorno automático */
+function efet(r,g){
+  if(!r||!g||g.ret||!g.da||!r.pg||r.pg<g.da)return g;
+  return {...g,ret:`Pagamento identificado na base em ${dbr(r.pg)}${r.pgv?' ('+brl(r.pgv)+')':''}`,dr:r.pg,auto:true};
+}
+async function regAuto(){
+  const L=filtered(),byM=Object.fromEntries(L.map(r=>[r.m,r]));
+  const alvo=Object.values(ACION).map(x=>[byM[x.m],x]).filter(([r,x])=>r&&efet(r,x).auto);
+  if(!alvo.length)return;const b=$('btnAuto');b.disabled=true;let ok=0;const at=Date.now();
+  for(const [r,x] of alvo){const e=efet(r,x);
+    const v={st:'Regularizado',da:x.da||'',canal:x.canal||'',qm:x.qm||'',obs:x.obs||'',dr:e.dr,prev:x.prev||'',ret:e.ret};
+    const doc={m:r.m,...v,by:uid||'',at,h:[...(x.h||[]),{...v,by:uid||'',at}].slice(-15)};
+    b.textContent=`Registrando ${ok+1} de ${alvo.length}…`;
+    try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;break}}}
+  if(!dbOk)lsSet();b.disabled=false;toast(`${ok} matrículas registradas como Regularizado`);render();
+}
+function consItems(L){
+  const byM=Object.fromEntries(L.map(r=>[r.m,r]));const out=[];
+  Object.values(ACION).forEach(x=>{const r=byM[x.m];if(!r)return;
+    const regs=vCons==='atual'?[x]:(x.h&&x.h.length?x.h:[x]);
+    regs.forEach(g=>{if(!(g.da||g.obs||g.ret||(g.st&&g.st!=='Pendente')))return;out.push({r,g:vCons==='atual'?efet(r,g):g})})});
+  return out.filter(({g})=>!fCons||(fCons==='sem'?!g.ret:!!g.ret)).sort((a,b)=>(b.g.da||'').localeCompare(a.g.da||'')||(b.g.at||0)-(a.g.at||0));
+}
+function renderCons(){
+  if(!$('tCons'))return;
+  const L=filtered(),all=Object.values(ACION).filter(x=>L.some(r=>r.m==x.m)&&(x.da||x.obs||x.ret||(x.st&&x.st!=='Pendente')));
+  const byM=Object.fromEntries(L.map(r=>[r.m,r]));all.forEach((x,i)=>all[i]=efet(byM[x.m],x));
+  const auto=all.filter(x=>x.auto);
+  const com=all.filter(x=>x.ret),sem=all.filter(x=>!x.ret),velho=sem.filter(x=>diasDe(x.da)>5),prev=all.filter(x=>x.prev&&x.st!=='Regularizado');
+  const sal=xs=>sum(xs.map(x=>L.find(r=>r.m==x.m)).filter(Boolean),r=>r.s);
+  $('consStats').innerHTML=`<div class="cs"><span>Acionadas</span><b>${all.length}</b></div>
+   <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
+   <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
+   <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
+   <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>
+   <div class="cs"><span>Prev. pagamento</span><b>${prev.length}</b><small>${brk(sal(prev))}</small></div>`;
+  $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
+  const I=consItems(L);
+  $('lblCons').textContent=`${I.length} ${vCons==='atual'?'matrículas':'registros'} · ordenado pela data do acionamento`;
+  if(!I.length){$('tCons').innerHTML=`<tbody><tr><td class="empty">${all.length?'Nenhum registro nesta visão.':'Nenhum acionamento registrado ainda. Use Mensagem → Confirmar acionamento numa caixa de Quem acionar, ou clique numa matrícula e registre o acionamento.'}</td></tr></tbody>`;return}
+  $('tCons').innerHTML=`<thead><tr><th>Data acion.</th><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Canal · acionado</th><th>O que foi feito</th><th>Status</th><th>Data retorno</th><th>Retorno do acionamento</th><th>Prev. pagto</th><th class="n">Dias s/ retorno</th><th class="n">Saldo</th><th>Registrado por</th></tr></thead><tbody>`+
+   I.map(({r,g})=>{const st=g.st||'',dd=!g.ret&&g.da?diasDe(g.da):null;
+    return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(g.da)}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td>${esc([g.canal,g.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(g.obs)}">${esc(g.obs||'—')}</td>
+    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${esc(st)}</span>`:'—'}</td><td>${dbr(g.dr)}</td><td class="ob" title="${esc(g.ret)}" style="${g.auto?'color:#1f8a70;font-weight:600':g.ret?'color:var(--preto)':''}">${g.ret?esc(g.ret)+(g.auto?' <span class="tagb">base</span>':''):'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td><td>${dbr(g.prev)}</td>
+    <td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd==null?'—':dd}</td><td class="n">${brl(r.s)}</td><td>${esc(names[g.by]||'—')}${g.at?` <small style="color:var(--muted)">${new Date(g.at).toLocaleDateString('pt-BR')}</small>`:''}</td></tr>`}).join('')+'</tbody>';
+  resolveNames(I.map(i=>i.g.by));
+}
+async function xlsCons(){
+  if(!window.XLSX){toast('Biblioteca do Excel não carregou.');return}
+  const I=consItems(filtered());if(!I.length){toast('Nada para exportar.');return}
+  const out=I.map(({r,g})=>({'Data do acionamento':dbr(g.da),'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Canal':g.canal||'','Acionado (quem recebeu)':g.qm||'','O que foi feito':g.obs||'','Status':g.st||'','Data do retorno':dbr(g.dr),'Retorno do acionamento':g.ret||'','Previsão de pagamento':dbr(g.prev),'Dias sem retorno':!g.ret&&g.da?diasDe(g.da):'','Saldo de conta':r.s,'Registrado por':names[g.by]||'','Registrado em':g.at?new Date(g.at).toLocaleString('pt-BR'):''}));
+  const ws=XLSX.utils.json_to_sheet(out);ws['!cols']=Object.keys(out[0]).map(k=>({wch:/Cliente|feito|Retorno do/.test(k)?40:15}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Acionamentos');
+  const fn='Consolidado de acionamentos GC 10K.xlsx';
+  baixarArq(fn,new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})));
+}
+
+/* ---------- mensagem e Excel ---------- */
+function msgFor(rs,titulo){
+  const acc=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
+  const mi=+META.ref.slice(5,7)-1;
+  let t=`Olá${titulo?', '+titulo:''}!\n\nSegue a fila de acionamento da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${MESES_L[mi]}/${META.ref.slice(0,4)}, saldo de ${META.saldo}.\n`;
+  const mcs=[...new Set(acc.map(r=>r.mc))];if(mcs.length)t+=`Macro cluster: ${mcs.join(', ')}.\n`;
+  t+=`\n${acc.length} matrículas · saldo de conta ${brl(sum(acc,r=>r.s))} · saldo vencido ${brl(sum(acc,sv))}\n`;
+  ACOES.forEach(a=>{const R=acc.filter(r=>r.ac===a.k);if(!R.length)return;
+    t+=`\n▸ ${a.k.toUpperCase()} (${R.length})\n`;
+    R.forEach((r,i)=>{t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${r.pv?' – próx. venc. '+dbr(r.pv):''}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`})});
+  if(!acc.length)t+='\nNenhuma matrícula a acionar neste recorte.\n';
+  t+=`\n(Saldo vencido estimado: saldo de conta menos parcelamento e fatura ainda a vencer.)\n`;
+  t+=`\nPeço, por favor, retorno com a situação de cada matrícula (contato feito, previsão de pagamento ou pendência).\n\nObrigado!`;
   return t;
 }
-
-/* ---------- tabelas ---------- */
-const vazioTab=msg=>`<tbody><tr><td class="empty">${VAZIO?MSG_VAZIO:msg}</td></tr></tbody>`;
-let CLS_DIM='mc';
-function tabCls(rows){
-  const nm=MONTHS.length||1;
-  $('clsTit').textContent=CLS_DIM==='mc'?'Resumo por macro cluster':'Resumo por classificação';
-  const {lista:list,T}=C.grupos(rows,CLS_DIM);
-  const el=$('tCls');
-  if(!list.length){el.innerHTML=vazioTab('Nenhuma matrícula no filtro.');return;}
-  el.innerHTML=`<thead><tr><th>${CLS_DIM==='mc'?'Macro cluster':'Classificação'}</th><th class="n">Qtd matrículas</th><th class="n">Economia média</th><th class="n">Fat. médio/mês por matrícula</th><th class="n" title="NFC + NFA, sem parcelas futuras">Faturas em aberto</th><th class="n">Saldo de conta</th><th>% do saldo</th><th class="n">% arrecadado</th></tr></thead><tbody>`+
-  list.map(([k,o])=>`<tr class="rclick" data-cl="${esc(k)}" role="button" tabindex="0" aria-haspopup="dialog" title="Ver matrículas de ${esc(k)}"><td><b>${esc(k)}</b> <span class="go">›</span></td><td class="n">${N(o.n)}</td><td class="n">${N1(o.ec/o.n)}</td><td class="n">${R(o.F/o.n/nm)}</td><td class="n">${N(o.q)}</td><td class="n">${R(o.s)}</td><td><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1"><i style="width:${T.s?o.s/T.s*100:0}%"></i></div><span class="mono">${P(T.s?o.s/T.s:0)}</span></div></td><td class="n ${pctClass(o.F?o.A/o.F:1)}">${P(o.F?o.A/o.F:NaN)}</td></tr>`).join('')+
-  `</tbody><tfoot><tr><td>Total</td><td class="n">${N(T.n)}</td><td class="n">${N1(T.ec/T.n)}</td><td class="n">${R(T.F/T.n/nm)}</td><td class="n">${N(T.q)}</td><td class="n">${R(T.s)}</td><td class="mono">100,0%</td><td class="n">${P(T.F?T.A/T.F:NaN)}</td></tr></tfoot>`;
+function openMsg(rs,titulo){
+  cur=null;const t=msgFor(rs,titulo);const dlg=$('dlg');dlg.style.setProperty('--lvl','#E8710A');
+  const jaFeito=r=>['Acionado','Em negociação','Regularizado'].includes((ACION[r.m]||{}).st);
+  const novos=rs.filter(r=>!jaFeito(r));
+  $('dTit').textContent='Mensagem de acionamento'+(titulo?' · '+titulo:'');$('dSub').textContent='Texto pronto para colar no e-mail ou no Teams';
+  $('dBody').innerHTML=`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn or" id="mCopy" type="button">Copiar texto</button><span id="mMsg" style="font-size:12.5px;color:var(--muted)"></span></div>
+   <div class="mconf"><div><b>Depois de enviar, confirme o acionamento</b><span>Marca as ${novos.length} matrículas desta mensagem como <b>Acionado</b> com a data de hoje${rs.length>novos.length?` (${rs.length-novos.length} já estavam acionadas e ficam como estão)`:''}. Elas passam a contar no Consolidado de acionamentos.</span></div>
+   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="mCanal" style="width:auto">${['E-mail','Teams','WhatsApp','Telefone','Reunião'].map(o=>`<option>${o}</option>`).join('')}</select>
+   <button class="btn" id="mConf" type="button" ${novos.length&&canWrite?'':'disabled'}>✓ Confirmar acionamento (${novos.length})</button><span id="mConfMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div></div>
+   <pre class="msg" id="mTxt"></pre>`;
+  $('mTxt').textContent=t;
+  $('mCopy').onclick=async()=>{try{await navigator.clipboard.writeText(t);$('mMsg').textContent='Copiado.'}catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents($('mTxt'));s.removeAllRanges();s.addRange(rg);$('mMsg').textContent='Texto selecionado: use Ctrl+C.'}};
+  $('mConf').onclick=()=>confirmar(novos,titulo,$('mCanal').value);
+  if(!dlg.open)dlg.showModal();
 }
-let TOP_PR='';
-function legendaCriterios(rows){
-  rows=rows||filtered(); const tot=rows.length||1;
-  const TXT={'CRÍTICA':'% arrecadado < 50% ou saldo vencido ≥ R$ 1 mi','ALTA':'% arrecadado de 50% a 74,9% ou saldo vencido ≥ R$ 300 mil','MÉDIA':'% arrecadado de 75% a 94,9% ou saldo vencido ≥ R$ 100 mil','BAIXA':'% arrecadado ≥ 95%, saldo vencido < R$ 100 mil e mais de 1 fatura não parcelada','REGULAR':'% arrecadado ≥ 95%, saldo vencido < R$ 100 mil e até 1 fatura não parcelada'};
-  $('critLeg').innerHTML=`<p><b>Critérios de prioridade:</b> usa o % arrecadado (arrecadado ÷ faturado${VAZIO?'':', '+PERIODO}) e o <b>saldo vencido</b> = saldo de conta – saldo parcelado ("Saldo PARC"). Matrículas que arrecadaram 95% ou mais do faturado nunca ficam acima de MÉDIA.</p><ul>`+
-    PRIOS.map(p=>{const n=rows.filter(d=>d.pr===p).length; return `<li><b>${p}</b> (${VAZIO?VZ:`${N(n)} matrículas · ${P(n/tot)}`}): ${TXT[p]}.</li>`;}).join('')+
-    `<li>Matrículas com <b>ajuste manual</b> da gestão aparecem com a etiqueta "ajuste manual" na lista de matrículas.</li></ul>`;
-}
-function tabTop(rows){
-  const top=C.topFaturado(rows,TOP_PR,20), el=$('tTop');
-  if(!top.length){el.innerHTML=vazioTab('Nenhuma matrícula no filtro.');return;}
-  el.innerHTML=`<thead><tr><th class="n">#</th><th>Matrícula</th><th>Cliente</th><th>Município</th><th>Macro cluster</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">% Arrec.</th><th class="n">Saldo (fat – arr)</th><th class="n">Saldo de conta</th><th class="n" title="NFC + NFA, sem parcelas futuras">Fat. em aberto</th><th>Prioridade</th></tr></thead><tbody>`+
-  top.map((d,i)=>`<tr><td class="n">${i+1}</td><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td>${esc(d.c)}</td><td>${esc(mcNome(d.mc))}</td><td class="n">${R(d.F)}</td><td class="n">${R(d.A)}</td><td class="n ${pctClass(d.pct)}">${P(d.pct)}</td><td class="n">${R(d.sa)}</td><td class="n">${R(d.s)}</td><td class="n">${N(d.qv)}</td><td>${pillPr(d)}</td></tr>`).join('')+'</tbody>';
-}
-function prio(rows){
-  const card=p=>{const c=C.cartaoPrio(rows,p);
-    if(VAZIO) return `<div class="pc ${p}" title="Critério: ${CRIT[p]}"><div class="pch"><h3>${p}</h3></div><div><span class="big">${VZ}</span> matrículas</div><div><b>${VZ}</b></div><div class="pctm" style="margin:0">parcelado ${VZ} · vencido ${VZ}</div><div class="crit"><b>Critério:</b> ${CRIT[p]}</div><div class="acao"><b>Ação sugerida:</b> ${ACAO[p]}</div></div>`;
-    return `<div class="pc ${p}" data-p="${p}" title="Critério: ${CRIT[p]}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Ver as ${c.n} matrículas de prioridade ${p}"><div class="pch"><h3>${p}</h3><button type="button" class="dl" data-dl="${p}" title="Baixar matrículas ${p} em Excel" aria-label="Baixar as ${c.n} matrículas ${p} em Excel">${ICON_DL}</button></div><div><span class="big">${N(c.n)}</span> matrículas <span class="pctm">${P(c.pctN)} do total</span></div><div><b>${R(c.s)}</b> <span class="mono">(${P(c.pctS)})</span></div><div class="pctm" style="margin:0">parcelado ${R(c.sp)} · vencido ${R(c.sv)}</div><div class="crit"><b>Critério:</b> ${CRIT[p]}</div><div class="acao"><b>Ação sugerida:</b> ${ACAO[p]}</div><div class="ver">Ver matrículas ›</div></div>`};
-  $('prioTop').innerHTML=PRIOS.slice(0,3).map(card).join('');
-  $('prio').innerHTML=PRIOS.slice(3).map(card).join('');
-}
-function resumo(rows,k){
-  const ul=$('resumo');
-  if(VAZIO){ul.innerHTML=`<li>${MSG_VAZIO} Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC 15K. Os dados são lidos só neste navegador.</li>`;return;}
-  if(!rows.length){ul.innerHTML='<li>Nenhuma matrícula no filtro selecionado.</li>';return;}
-  const r=C.resumoExecutivo(rows), topCl=r.topCl, big=r.big;
-  const items=[
-    `No período ${PERIODO} foram faturados <b>${R(k.F)}</b> e arrecadados <b>${R(k.A)}</b>, ou seja <b>${P(k.p)}</b> de arrecadação e ${R(k.F-k.A)} de saldo no período.`,
-    `O saldo de conta soma <b>${R(k.S)}</b>, dos quais <b>${R(r.SP)}</b> estão parcelados; <b>${r.nCr}</b> matrículas CRÍTICAS concentram <b>${P(k.S?r.sCr/k.S:0)}</b> do saldo (${R(r.sCr)}).`,
-    r.nZero?`<b>${r.nZero}</b> matrículas não tiveram nenhuma arrecadação no período, com ${R(r.sZero)} de saldo de conta.`:`Todas as matrículas do filtro tiveram alguma arrecadação no período.`,
-    topCl&&big?`A classificação <b>${esc(topCl[0])}</b> é a de maior saldo (${R(topCl[1])}); o maior devedor individual é ${esc(big.n)} (${big.m}), com ${R(big.s)}.`:'',
-    r.nSemCart?`<b>${r.nSemCart}</b> matrículas estão sem carteira executiva e somam ${R(r.sSemCart)} de saldo; sem gestor definido, a cobrança dessas contas fica sem responsável.`:''
-  ].filter(Boolean);
-  ul.innerHTML=items.map(t=>`<li>${t}</li>`).join('');
-}
-function gaps(){
-  const g=C.lacunas(DATA,MONTHS.length), mes=$('refMes').textContent, li=[];
-  if(VAZIO) li.push(`${MSG_VAZIO} As observações sobre a base aparecem aqui depois da leitura.`);
-  else {
-    if(PARCIAL) li.push(`<b>${mes} está parcial:</b> só ${g.nFat} de ${g.n} matrículas têm faturamento lançado no mês. Por isso o arrecadado do mês pode aparecer maior que o faturado do mês (inclui pagamento de faturas anteriores).`);
-    if(g.semVenc) li.push(`<b>${g.semVenc} matrículas sem data de vencimento</b> na base (campo vazio/zerado).`);
-    if(g.ajustes.length) li.push(`<b>${g.ajustes.length} matrículas com ajuste manual de prioridade</b> informado pela gestão (parcelamento, acordo jurídico ou saldo vencido zerado): ${g.ajustes.map(d=>`${d.m} → ${d.pr}`).join(', ')}. Na lista de matrículas elas aparecem com a etiqueta "ajuste manual".`);
-    if(g.aVencer.length||g.pagosRecentes.length) li.push(`<b>Saldo vencido sem faturas a vencer:</b> o saldo de conta inclui a fatura do mês que ainda não venceu. Pelo histórico de vencimentos da aba "Arrecadação", ${g.aVencer.length} matrículas têm ${R(sum(g.aVencer.map(d=>d.avc)))} a vencer (data-base ${esc(META.dataBase||'')}), e ${g.pagosRecentes.length} pagaram ${R(sum(g.pagosRecentes.map(d=>d.prb)))} nos últimos 5 dias, valor que o saldo ainda não baixou. Esses valores ficam fora do vencido (colunas "A vencer" e "Pago nos últimos 5 dias" no Excel).`);
-    else if(!VAZIO&&!META.abaArrec) li.push(`O arquivo não tem a aba "Arrecadação": o saldo vencido inclui a fatura do mês que ainda não venceu.`);
-    if(g.estimados.length) li.push(`<b>Saldo vencido estimado em ${g.estimados.length} matrículas</b>: nelas, saldo de conta – "Saldo PARC" passa de 1,5 vez o valor das faturas em aberto (NFC + NFA x faturamento médio/mês), sinal de que o "Saldo PARC" da planilha está abaixo do real. O vencido foi estimado como faturas em aberto x faturamento médio/mês (total ${R(sum(g.estimados.map(d=>d.svBase-d.sv)))} a menos). Vale corrigir o "Saldo PARC" na planilha: ${g.estimados.map(d=>d.m).join(', ')}.`);
-    if(g.semCart) li.push(`<b>${g.semCart} matrículas sem carteira executiva</b>: sem gestor responsável cadastrado.`);
-    li.push(`A base tem <b>${g.n} matrículas</b> (recorte Top GC 15K da Leste).`);
+async function confirmar(rs,titulo,canal){
+  const b=$('mConf'),msg=$('mConfMsg');b.disabled=true;const da=hoje(),at=Date.now();let ok=0,fail=0;
+  const obs=`Enviada mensagem de acionamento (${rs.length} matrículas)`;
+  for(const r of rs){
+    const old=ACION[r.m]||{};
+    const v={st:'Acionado',da,canal,qm:titulo||r.resp,obs,dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
+    const doc={m:r.m,...v,by:uid||'',at,h:[...(old.h||[]),{...v,by:uid||'',at}].slice(-15)};
+    msg.textContent=`Registrando ${ok+fail+1} de ${rs.length}…`;
+    try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}
+    catch(e){fail++;if(e&&e.code==='invalid_argument'){canWrite=false;break}}
   }
-  li.push(`"Economia média" = média da coluna QTD ECONOMIA por matrícula. A coluna seguinte mostra o faturamento médio mensal por matrícula.`);
-  $('gaps').innerHTML=`<p><b>Prioridade:</b> usa o % arrecadado (arrecadado ÷ faturado${VAZIO?'':', '+PERIODO}) e o <b>saldo vencido</b> = saldo de conta – saldo parcelado ("Saldo PARC"), porque o parcelamento é cobrança futura. Matrículas que arrecadaram 95% ou mais do faturado nunca ficam acima de MÉDIA. O "saldo em aberto" dos cartões é apenas faturado – arrecadado no período; os dois números não se comparam diretamente.</p><ul>${li.map(t=>`<li>${t}</li>`).join('')}</ul>`;
+  if(!dbOk)lsSet();
+  msg.textContent=fail?`${ok} confirmadas, ${fail} não salvaram${canWrite?'. Tente de novo.':' (acesso só de leitura).'}`:`${ok} matrículas marcadas como Acionado em ${dbr(da)}.`;
+  b.textContent='✓ Acionamento confirmado';
+  toast(`${ok} matrículas acionadas`);render();
 }
-const PTC={'Adiantado':'s-acima','Em dia':'s-ok','Atraso leve':'s-parcial','Atrasado':'s-irreg','Atraso grave':'s-parou','Sem pagamento':'s-zero'};
-const STATUS={'s-zero':'Sem pagamento no período','s-parou':'Parou de pagar (3+ meses)','s-irreg':'Pagamento irregular','s-parcial':'Pagamento parcial','s-ok':'Em dia','s-acima':'Pagando acima do faturado'};
-const LVL={'CRÍTICA':'var(--crit)','ALTA':'var(--alta)','MÉDIA':'var(--media)','BAIXA':'var(--baixa)','REGULAR':'var(--azul-claro)'};
-let dRows=[], dSt='', dLvl='', dMode='prio';
-const PEND={
-  cart:['Sem carteira executiva','Carteira = "Sem Carteira" ou vazia: matrícula sem carteira executiva (gestor responsável).'],
-  cort:['Cortada/inativa faturando','Situação da ligação cortada ou inativa, mas com faturamento no mês de referência.'],
-  pj:['PJ em categoria residencial','Nome de pessoa jurídica (LTDA, S/A, EIRELI, ME) cadastrado como RESIDENCIAL.']
+async function xls(rs,nome){
+  if(!window.XLSX){toast('Biblioteca do Excel não carregou.');return}
+  const R=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
+  const n=R[0]?R[0].f.length:11;
+  const out=R.map(r=>{const o={'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Status arrecadação':r.st,'Próx. vencimento':dbr(r.pv),'Situação próx. venc.':r.spv,
+    'Faturado mês':r.f.at(-1),'Arrecadado mês':r.a.at(-1),'Saldo de conta':r.s,'Saldo vencido (estimado)':Math.round(sv(r)*100)/100,'Ação na planilha':r.reb?'Cobrança direta (sem vencido)':r.ac,'Qtd faturas':r.q,'Status acionamento':stOf(r),'Data do acionamento':dbr((ACION[r.m]||{}).da),'O que foi feito':(ACION[r.m]||{}).obs||'','Data do retorno':dbr((ACION[r.m]||{}).dr),'Retorno do acionamento':(ACION[r.m]||{}).ret||'','Previsão de pagamento':dbr((ACION[r.m]||{}).prev),'Obs. da planilha':r.obs,'Classificação':r.cl,'Subcategoria':r.sub,'Bairro':r.b,'Cidade':r.c};
+    for(let i=0;i<n;i++){o['Fat '+MESES[i]]=r.f[i];o['Arr '+MESES[i]]=r.a[i]}return o});
+  const ws=XLSX.utils.json_to_sheet(out);ws['!cols']=Object.keys(out[0]||{}).map(k=>({wch:k==='Cliente'?40:14}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Fila');
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  const fn=`Acionamento GC 10K - ${nome}.xlsx`;
+  baixarArq(fn,new Uint8Array(buf));
+}
+
+function baixarArq(fn,data){const u=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Arquivo baixado: '+fn)}
+/* ---------- planilha nova ---------- */
+const isD=v=>!!v&&typeof v.getTime==='function'&&!isNaN(v.getTime());
+function parseWb(wb){
+  const ws=wb.Sheets['base_GC_10k'];if(!ws)throw new Error('A planilha não tem a aba base_GC_10k.');
+  const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const H=A[1]||[];if(String(H[0]).trim()!=='NUM_LIGACAO')throw new Error('Cabeçalho da base_GC_10k diferente do esperado (NUM_LIGACAO na célula A2).');
+  let last=29;while(last>18&&!A.slice(2).some(r=>r&&+r[last]))last--;
+  const nm=last-17;const d=v=>isD(v)?v.toISOString().slice(0,10):null;const num=v=>isFinite(+v)&&v!==null&&v!==''?Math.round(+v*100)/100:0;
+  const t=v=>v==null?'':String(v).trim().replace(/^'/,'');
+  const pg={};const av=wb.Sheets['Arr_Vigente'];
+  if(av)XLSX.utils.sheet_to_json(av,{header:1,raw:true}).slice(1).forEach(r=>{if(!r||!r[0]||!(isD(r[4])))return;const k=+r[0],v=+r[2]||0;if(!pg[k]||r[4]>pg[k][0])pg[k]=[r[4],t(r[7]),v];else if(+r[4]===+pg[k][0])pg[k][2]+=v});
+  const hdr=H[18+nm-1];const ref=isD(hdr)?new Date(hdr.getTime()+12*36e5).toISOString().slice(0,7):META_PUB.ref;
+  const rows=A.slice(2).filter(r=>r&&r[0]).map(r=>{const m=+r[0];const mc=t(r[13]);const o={m,n:t(r[11]),sit:t(r[2]),cat:t(r[7]),sub:t(r[8]).replace(', ','. '),cl:t(r[9]),cur:t(r[12])||'-',mc:(!mc||mc==='-')?'Sem macro cluster':mc.replace(', ','. '),b:t(r[15]),c:t(r[16]),
+    f:Array.from({length:nm},(_,i)=>num(r[18+i])),a:Array.from({length:nm},(_,i)=>num(r[31+i])),nfc:num(r[44]),nfa:num(r[45]),pq:num(r[46]),sp:num(r[47]),q:num(r[48]),s:num(r[49]),
+    dmp:typeof r[52]==='number'?r[52]:null,dpv:typeof r[53]==='number'?Math.round(r[53]*10)/10:null,st:t(r[54])||'Sem pagamento',pv:d(r[55]),spv:t(r[56]),ac:nomeAc(t(r[57]),t(r[54])||'Sem pagamento'),resp:t(r[58])||'Sem responsável',obs:t(r[59])};
+    if(pg[m]){o.pg=d(pg[m][0]);o.tp=pg[m][1];o.pgv=Math.round(pg[m][2]*100)/100}return o});
+  if(!rows.length)throw new Error('Nenhuma matrícula encontrada na base_GC_10k.');
+  return{rows,ref};
+}
+/* ---------- leitura da planilha: pasta conectada ou arquivo escolhido ---------- */
+const scoreNome=n=>(/10\s*k/i.test(n)?8:0)+(/garantia/i.test(n)?4:0)+(/\bgc\b|gc[_\s.-]/i.test(n)?2:0)+(/les?te?/i.test(n)?1:0);
+async function carregarArquivos(cands,origem,modo){
+  const fs=[];for(const c of cands){if(!/\.(xlsx|xlsm|xls)$/i.test(c.name)||c.name.startsWith('~$'))continue;try{fs.push({c,f:await c.get()})}catch(e){}}
+  if(!fs.length)throw new Error('Nenhuma planilha (.xlsx) encontrada em '+origem.nome+'.');
+  fs.sort((x,y)=>scoreNome(y.c.name)-scoreNome(x.c.name)||y.f.lastModified-x.f.lastModified);
+  const erros=[];
+  for(const x of fs.slice(0,15)){
+    try{const wb=XLSX.read(await x.f.arrayBuffer(),{cellDates:true});if(!wb.Sheets['base_GC_10k']){erros.push(x.c.name+': sem a aba base_GC_10k');continue}
+      AC_DERIV=0;const p=parseWb(wb);ajusta(p.rows);
+      ROWS=p.rows;PUB=p.rows;LOCAL=true;META={ref:p.ref,saldo:'arquivo de '+new Date(x.f.lastModified).toLocaleDateString('pt-BR'),arquivo:x.c.path||x.c.name,origem:origem.rotulo};
+      $('sheet').classList.remove('vazio');afterLoad();return {arquivo:x.c.name,linhas:ROWS.length}}
+    catch(e){erros.push(x.c.name+': '+(e.message||'não foi possível ler'))}
+  }
+  throw new Error('Nenhuma planilha com a aba base_GC_10k no formato esperado. '+erros.slice(0,3).join(' · '));
+}
+window.carregarArquivos=carregarArquivos;
+const deArquivos=(list,rot)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,get:async()=>f}));
+async function abrir(cands,origem){try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou. Verifique a internet.');$('srcStatus').textContent='Lendo a planilha…';const r=await carregarArquivos(cands,origem);toast(r.linhas+' matrículas carregadas de '+r.arquivo)}catch(err){status();toast(err.message||'Não consegui ler a planilha.')}}
+async function* walk(dir,depth,path){for await(const [name,h] of dir.entries()){if(name.startsWith('.'))continue;if(h.kind==='directory'){if(depth<6)yield* walk(h,depth+1,path+name+'/')}else if(/\.(xlsx|xlsm|xls)$/i.test(name)&&!name.startsWith('~$'))yield {name,path:path+name,get:()=>h.getFile()}}}
+$('btnPasta').onclick=async()=>{
+  if(!window.showDirectoryPicker){$('inDir').click();return}
+  let dir;try{dir=await window.showDirectoryPicker({id:'gc10k_leste',mode:'read'})}catch(e){if(e.name!=='AbortError')$('inDir').click();return}
+  const c=[];try{for await(const x of walk(dir,0,''))c.push(x)}catch(e){}
+  abrir(c,{rotulo:'Pasta '+dir.name,nome:dir.name});
 };
-function cad(rows){
-  if(VAZIO){$('cad').innerHTML=`<div class="pc cadt"><h3>ATUALIZAÇÃO CADASTRAL</h3><div><span class="big">${VZ}</span> matrículas</div><div><b>${VZ}</b> de saldo de conta</div><div class="crit">${MSG_VAZIO}</div></div>`;return;}
-  const r=C.resumoCadastro(rows);
-  $('cad').innerHTML=r.n?`<div class="pc cadt" data-k="" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Ver as ${r.n} matrículas com pendência cadastral"><h3>ATUALIZAÇÃO CADASTRAL</h3><div><span class="big">${N(r.n)}</span> matrículas</div><div><b>${R(r.s)}</b> de saldo de conta</div><div class="crit">${r.por.map(([k,n])=>`${N(n)} ${k==='pj'?'PJ em categoria residencial':PEND[k][0].toLowerCase()}`).join(' · ')}</div><div class="ver">Ver matrículas ›</div></div>`
-    :'<div class="empty">Nenhuma pendência cadastral no filtro.</div>';
-}
-function abrirDlg(){const dlg=$('dlg'); if(!dlg.open){ try{dlg.showModal();}catch(e){dlg.setAttribute('open','');} } dlg.scrollTop=0; $('dTabWrap').scrollTop=0;}
-function abrirCad(k){
-  if(VAZIO) return;
-  dMode='cad'; dSt=k||''; $('dBusca').value='';
-  dRows=filtered().filter(d=>d.pend.length).sort((a,b)=>b.pend.length-a.pend.length||b.s-a.s);
-  const dlg=$('dlg'); dlg.style.setProperty('--lvl','var(--laranja)');
-  $('dTit').textContent=`Atualização cadastral · ${N(dRows.length)} matrículas`;
-  $('dSub').innerHTML=`Matrículas com ao menos uma pendência de cadastro na base`+(fMun.value?` · ${esc(fMun.value)}`:'');
-  const all=filtered(), S=sum(dRows.map(d=>d.s)), ST=sum(all.map(d=>d.s));
-  const st=[['Matrículas com pendência',`${N(dRows.length)} de ${N(all.length)}`],['Total de pendências',N(sum(dRows.map(d=>d.pend.length)))],
-    ['Saldo de conta dessas matrículas',R(S)],['% do saldo total',P(ST?S/ST:0)],
-    ['Sem contar sem carteira executiva',N(dRows.filter(d=>d.pend.some(x=>x!=='cart')).length)+' matrículas'],
-    ['Com 2 ou mais pendências',N(dRows.filter(d=>d.pend.length>=2).length)+' matrículas'],
-    ['Prioridade CRÍTICA com pendência',N(dRows.filter(d=>d.pr==='CRÍTICA').length)+' matrículas'],
-    ['Faturado no mês dessas matrículas',R(sum(dRows.map(d=>d.fm)))]];
-  $('dStats').innerHTML=st.map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
-  const cnt={}; dRows.forEach(d=>d.pend.forEach(x=>cnt[x]=(cnt[x]||0)+1));
-  $('dChips').innerHTML=`<button type="button" class="chip${dSt?'':' on'}" data-k="">Todas (${dRows.length})</button>`+
-    Object.keys(PEND).filter(x=>cnt[x]).map(x=>`<button type="button" class="chip${dSt===x?' on':''}" data-k="${x}">${PEND[x][0]} (${cnt[x]})</button>`).join('');
-  $('dNote').innerHTML='<b>Regras usadas:</b> '+Object.keys(PEND).map(x=>`<b>${PEND[x][0]}</b>: ${PEND[x][1]}`).join(' ')+' As regras só apontam o que está na base; a correção precisa ser confirmada no sistema comercial.';
-  dTabela(); abrirDlg();
-}
-function cadTabela(){
-  const q=$('dBusca').value.trim().toLowerCase();
-  const rows=dRows.filter(d=>(!dSt||d.pend.includes(dSt))&&(!q||String(d.m).includes(q)||d.n.toLowerCase().includes(q)));
-  const el=$('dTab');
-  if(!rows.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula com esse filtro.</td></tr></tbody>';return;}
-  el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Pendências</th><th class="n">Qtd</th><th>Situação</th><th>Categoria / Sub</th><th>Classificação</th><th>Curva / Cluster</th><th>Carteira</th><th>Vencimento</th><th>Município</th><th class="n">Saldo de conta</th><th class="n">Faturado no mês</th><th>Prioridade</th></tr></thead><tbody>`+
-  rows.map(d=>`<tr><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td>${d.pend.map(x=>`<span class="tag">${PEND[x][0]}</span>`).join('')}</td><td class="n">${d.pend.length}</td>`+
-   `<td>${esc(d.sr||d.sit)}</td><td>${esc(d.cat)}${d.sub&&d.sub!==d.cat?' / '+esc(d.sub):''}</td><td>${esc(d.cl)}</td><td>${esc(d.cur)} / ${esc(d.mc)}</td><td>${esc(d.cart)}</td><td>${d.v||'—'}</td><td>${esc(d.c)}</td>`+
-   `<td class="n"><b>${R(d.s)}</b></td><td class="n">${R(d.fm)}</td><td>${pillPr(d)}</td></tr>`).join('')+
-  `</tbody><tfoot><tr><td colspan="3">Total (${rows.length})</td><td class="n">${N(sum(rows.map(d=>d.pend.length)))}</td><td colspan="7"></td><td class="n">${R(sum(rows.map(d=>d.s)))}</td><td class="n">${R(sum(rows.map(d=>d.fm)))}</td><td></td></tr></tfoot>`;
-}
-const mesNome=i=>i<0?'—':`${MESES[i]}/${MONTHS[i].slice(2,4)}`;
-function abrirPrio(p,cl,mc,ex){
-  if(VAZIO) return;
-  dMode=(ex||cl!=null||mc!=null)?'cls':'prio'; dLvl=p; dSt=''; $('dBusca').value='';
-  dRows=filtered().filter(d=>ex?ex.fn(d):mc!=null?mcNome(d.mc)===mc:cl!=null?(d.cl||'(sem classificação)')===cl:d.pr===p).sort(ex&&ex.sort?ex.sort:(a,b)=>b.s-a.s);
-  const dlg=$('dlg'); dlg.style.setProperty('--lvl',ex?(ex.cor||'var(--azul-claro)'):(cl!=null||mc!=null)?'var(--azul-claro)':LVL[p]);
-  $('dTit').textContent=`${ex?ex.titulo:mc!=null?'Macro cluster '+mc:cl!=null?'Classificação '+cl:'Prioridade '+p} · ${N(dRows.length)} matrículas`;
-  $('dSub').innerHTML=(ex?ex.sub:mc!=null?`Matrículas do macro cluster ${esc(mc)} · Período ${PERIODO}`:cl!=null?`Matrículas da classificação ${esc(cl)} · Período ${PERIODO}`:`Critério: ${CRIT[p]} · Período ${PERIODO}`)+(fMun.value?` · ${esc(fMun.value)}`:'');
-  const s=C.statsDetalhe(dRows);
-  const st=[['Faturado',R(s.F)],['Arrecadado',R(s.A)],['% arrecadado',P(s.pct)],['Saldo de conta',R(s.S)],
-    ['Saldo parcelado',R(s.sp)],['Saldo vencido (sem parcelamento)',R(s.sv)],
-    ['Dia médio de pagamento',s.dmp!=null?'dia '+N1(s.dmp):'—'],
-    ['Média dias pagto x vencimento',s.dpv!=null?N1(s.dpv)+' dias':'—']];
-  $('dStats').innerHTML=st.map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
-  const cnt={}; dRows.forEach(d=>cnt[d.st.k]=(cnt[d.st.k]||0)+1);
-  $('dChips').innerHTML=`<button type="button" class="chip on" data-k="">Todos (${dRows.length})</button>`+
-    Object.keys(STATUS).filter(k=>cnt[k]).map(k=>`<button type="button" class="chip" data-k="${k}"><span class="sa ${k}"></span>${STATUS[k]} (${cnt[k]})</button>`).join('');
-  $('dNote').innerHTML=`<b>Status de arrecadação:</b> Sem pagamento no período (nenhuma arrecadação); Parou de pagar (último pagamento há 3 meses ou mais); Pagamento irregular (&lt; 50% arrecadado); Parcial (50% a 94,9%); Em dia (95% a 101,9%); Acima do faturado (≥ 102%, quitando saldo antigo). `+
-    `<b>Barras dos meses:</b> azul = mês com pagamento, salmão = mês faturado sem pagamento. `+
-    `<b>Pontualidade:</b> vem da coluna "Status Arrecadação" da planilha (Adiantado, Em dia, Atraso leve, Atrasado, Atraso grave, Sem pagamento), calculada pela média de dias entre pagamento e vencimento. <b>Saldo vencido</b> = saldo de conta – saldo parcelado – fatura que ainda vai vencer – pagamentos dos últimos 5 dias ainda não baixados no saldo (quando o arquivo tem a aba "Arrecadação"); quando esse valor passa de 1,5 vez (faturas em aberto x faturamento médio/mês), o "Saldo PARC" da planilha não fecha e o vencido é estimado como faturas em aberto x faturamento médio/mês (etiqueta "vencido estimado").`;
-  dTabela(); abrirDlg();
-}
-function dTabela(){
-  if(dMode==='cad') return cadTabela();
-  const q=$('dBusca').value.trim().toLowerCase();
-  const rows=dRows.filter(d=>(!dSt||d.st.k===dSt)&&(!q||String(d.m).includes(q)||d.n.toLowerCase().includes(q)));
-  const el=$('dTab');
-  if(!rows.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula com esse filtro.</td></tr></tbody>';return;}
-  el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Status de arrecadação</th>${dMode==='cls'?'<th>Prioridade</th>':''}<th>Pontualidade</th><th class="n">Dia médio pagto</th><th class="n">Dias pagto x venc.</th><th>Meses pagantes</th><th>Último pgto</th><th class="n">% Arrec.</th><th class="n">Saldo de conta</th><th class="n">Saldo parcelado</th><th class="n">Saldo vencido</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">Fat. médio/mês</th><th class="n">Arrec. média/mês pagante</th><th class="n" title="NFC + NFA, sem parcelas futuras">Fat. em aberto</th><th class="n">Dia venc.</th><th>Município</th><th>Classificação</th><th>Carteira</th></tr></thead><tbody>`+
-  rows.map(d=>`<tr><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td><span class="sa ${d.st.k}">${d.st.t}</span>${d.svEst?` <span class="tag" title="Saldo de conta – parcelado – a vencer daria ${R(d.svBase)}, valor que não fecha com ${N(d.qv)} fatura(s) em aberto. Vencido estimado = faturas em aberto x faturamento médio/mês.">vencido estimado</span>`:''}${d.aj?` <span class="tag aj" title="${esc(d.aj)}">ajuste manual</span>`:''}</td>${dMode==='cls'?`<td>${pillPr(d)}</td>`:''}<td>${d.pt?`<span class="sa ${PTC[d.pt]||''}">${esc(d.pt)}</span>`:'—'}</td><td class="n">${typeof d.dmp==='number'?d.dmp:'—'}</td><td class="n">${typeof d.dpv==='number'?N1(d.dpv):'—'}</td>`+
-   `<td><span class="spark" title="${MESES.map((m,i)=>m+': '+(d.a[i]>0?R(d.a[i]):'sem pagamento')).join(' · ')}">${d.a.map((x,i)=>`<i class="${x>0?'p':(d.f[i]?'n':'')}"></i>`).join('')}</span> <span class="mono">${d.mp}/${MONTHS.length}</span></td>`+
-   `<td>${mesNome(d.ult)}</td><td class="n ${pctClass(d.pct)}">${P(d.pct)}</td><td class="n"><b>${R(d.s)}</b></td><td class="n">${R(d.sp)}</td><td class="n">${R(d.sv)}</td><td class="n">${R(d.F)}</td><td class="n">${R(d.A)}</td>`+
-   `<td class="n">${R(d.fmm)}</td><td class="n">${R(d.amp)}</td><td class="n">${N(d.qv)}</td><td class="n">${d.vd??'—'}</td><td>${esc(d.c)}</td><td>${esc(d.cl)}</td><td>${esc(d.cart)}</td></tr>`).join('')+
-  `</tbody><tfoot><tr><td colspan="${dMode==='cls'?9:8}">Total (${rows.length})</td><td class="n">${P(sum(rows.map(d=>d.F))?sum(rows.map(d=>d.A))/sum(rows.map(d=>d.F)):NaN)}</td><td class="n">${R(sum(rows.map(d=>d.s)))}</td><td class="n">${R(sum(rows.map(d=>d.sp)))}</td><td class="n">${R(sum(rows.map(d=>d.sv)))}</td><td class="n">${R(sum(rows.map(d=>d.F)))}</td><td class="n">${R(sum(rows.map(d=>d.A)))}</td><td colspan="2"></td><td class="n">${N(sum(rows.map(d=>d.qv)))}</td><td colspan="4"></td></tr></tfoot>`;
-}
-$('dClose').addEventListener('click',()=>{const g=$('dlg');g.close?g.close():g.removeAttribute('open');});
-$('dlg').addEventListener('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close();}});
-$('dBusca').addEventListener('input',dTabela);
-$('dChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;dSt=b.dataset.k;[...$('dChips').children].forEach(c=>c.classList.toggle('on',c===b));dTabela();});
-$('cad').addEventListener('click',e=>{const c=e.target.closest('.pc[data-k]');if(c)abrirCad(c.dataset.k);});
-$('cad').addEventListener('keydown',e=>{const c=e.target.closest('.pc[data-k]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCad(c.dataset.k);}});
-function abrirVencido(){abrirPrio(null,null,null,{fn:d=>(d.sv||0)>0,sort:(a,b)=>b.sv-a.sv,cor:'var(--crit)',titulo:'Saldo vencido',sub:`Matrículas com saldo vencido (saldo de conta − saldo parcelado), da maior para a menor · Período ${PERIODO}`});}
-$('kpis').addEventListener('click',e=>{if(e.target.closest('[data-xls="base"]')){exportPrio(null,null);return;}const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);return;}if(e.target.closest('[data-open="cad"]'))abrirCad('');if(e.target.closest('[data-open="ven"]'))abrirVencido();});
-$('kpis').addEventListener('keydown',e=>{if(e.target.closest('.dl'))return;if(e.key!=='Enter'&&e.key!==' ')return;if(e.target.closest('[data-xls="base"]')){e.preventDefault();exportPrio(null,null);return;}if(e.target.closest('[data-open="ven"]')){e.preventDefault();abrirVencido();}else if(e.target.closest('[data-open="cad"]')){e.preventDefault();abrirCad('');}});
-$('segPareto').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;PARETO_M=b.dataset.m;[...$('segPareto').children].forEach(x=>x.classList.toggle('on',x===b));charts(filtered());});
-const abrirGrupo=k=>CLS_DIM==='mc'?abrirPrio(null,null,k):abrirPrio(null,k);
-$('tCls').addEventListener('click',e=>{const r=e.target.closest('tr.rclick');if(r)abrirGrupo(r.dataset.cl);});
-$('tCls').addEventListener('keydown',e=>{const r=e.target.closest('tr.rclick');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirGrupo(r.dataset.cl);}});
-$('segTop').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;TOP_PR=b.dataset.v;[...$('segTop').children].forEach(x=>x.classList.toggle('on',x===b));tabTop(filtered());});
-$('segCls').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;CLS_DIM=b.dataset.v;[...$('segCls').children].forEach(x=>x.classList.toggle('on',x===b));tabCls(filtered());});
-['prio','prioTop'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);}},true));
-['prio','prioTop'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.target.closest('.dl'))e.stopPropagation();},true));
-['prio','prioTop'].forEach(id=>$(id).addEventListener('click',e=>{const c=e.target.closest('.pc[data-p]');if(c)abrirPrio(c.dataset.p);}));
-['prio','prioTop'].forEach(id=>$(id).addEventListener('keydown',e=>{const c=e.target.closest('.pc[data-p]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirPrio(c.dataset.p);}}));
+$('inDir').onchange=e=>{const fl=e.target.files;if(!fl.length)return;const raiz=(fl[0].webkitRelativePath||'').split('/')[0]||'pasta';abrir(deArquivos(fl),{rotulo:'Pasta '+raiz,nome:raiz});e.target.value=''};
+$('btnArquivo').onclick=()=>$('inFile').click();
+$('inFile').onchange=e=>{const fl=e.target.files;if(!fl.length)return;abrir(deArquivos(fl),{rotulo:'Arquivo',nome:fl[0].name});e.target.value=''};
 
-/* ---------- downloads (Excel e PDF) — gerados no navegador ---------- */
-const ICON_DL='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
-let DL=null, toastT=0;
-function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,4000);}
-async function iniciarDL(){ // opcional: só existe quando o painel roda dentro do Claude
-  try{DL=window.claude&&window.claude.use?await window.claude.use('downloads'):null;}catch(e){DL=null;}
-}
-async function salvarArquivo(filename,blob){
-  if(DL) return DL.save({filename,data:blob});
-  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=filename; a.rel='noopener';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
-  return {status:'direto'};
-}
-function avisoSalvo(r,fname){ if(!r) return; if(r.status==='saved') toast(`Arquivo ${fname} salvo.`); else if(r.status==='direto') toast(`Download de ${fname} iniciado.`); }
-const semAcento=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'');
-function exportPrio(p,btn){
-  if(VAZIO){toast(MSG_VAZIO);return;}
-  if(!window.XLSX){toast('O leitor de planilhas não carregou. Recarregue a página.');return;}
-  const ven=p==='VENCIDO';
-  const rows=ven?filtered().filter(d=>(d.sv||0)>0).sort((a,b)=>b.sv-a.sv):filtered().filter(d=>p==null||d.pr===p).sort(p==null?(a,b)=>b.F-a.F:(a,b)=>b.s-a.s);
-  if(!rows.length){toast(ven?'Nenhuma matrícula com saldo vencido no filtro atual.':p==null?'Nenhuma matrícula no filtro atual.':'Nenhuma matrícula nesse nível com o filtro atual.');return;}
-  const nm=MONTHS.length, ult=i=>i<0?'':`${MESES[i]}/${MONTHS[i].slice(0,4)}`;
-  const cols=[
-    ['Matrícula',d=>d.m,null,12],['Cliente',d=>d.n,null,42],['Município',d=>d.c,null,18],['Bairro',d=>d.b||'',null,18],
-    ['Classificação',d=>d.cl||'',null,18],['Categoria',d=>d.cat||'',null,14],['Carteira',d=>d.cart||'',null,18],['Situação',d=>d.sr||d.sit||'',null,12],
-    ['Prioridade',d=>d.pr,null,11],['Prioridade calculada',d=>d.prCalc||d.pr,null,12],['Ajuste manual',d=>d.aj||'',null,48],['Status de arrecadação',d=>d.st.t,null,26],
-    ['% arrecadado',d=>d.F?d.A/d.F:null,'0.0%',12],[`Faturado ${PERIODO}`,d=>d.F,'#,##0.00',16],[`Arrecadado ${PERIODO}`,d=>d.A,'#,##0.00',16],
-    ['Saldo (fat - arr)',d=>d.sa,'#,##0.00',15],['Saldo de conta',d=>d.s,'#,##0.00',16],['Saldo parcelado',d=>d.sp,'#,##0.00',16],['Saldo vencido (sem parcelamento)',d=>d.sv,'#,##0.00',16],['Vencido estimado',d=>d.svEst?'Sim':'',null,10],['Saldo de conta - parcelado (planilha)',d=>d.svPlan,'#,##0.00',18],['A vencer (estimado)',d=>d.avc,'#,##0.00',14],['Pago nos últimos 5 dias, não baixado',d=>d.prb,'#,##0.00',16],['Faturas em aberto (NFC+NFA)',d=>d.qv,'0',12],['Qtd faturas (com parcelas)',d=>d.q,'0',12],['NFC',d=>d.nfc??'',null,7],['NFA',d=>d.nfa??'',null,7],['PARC',d=>d.pq??'',null,7],
-    ['Fat. médio/mês',d=>d.fmm,'#,##0.00',14],['Arrec. média/mês pagante',d=>d.amp,'#,##0.00',16],
-    ['Meses pagantes',d=>d.mp,'0',10],['Último pagamento',d=>ult(d.ult),null,12],['Dia de vencimento',d=>d.vd??'',null,10],['Pontualidade',d=>d.pt||'',null,14],['Dia médio de pagamento',d=>typeof d.dmp==='number'?d.dmp:'',null,12],['Média dias pagto x venc.',d=>typeof d.dpv==='number'?d.dpv:'',null,12],
-    ['Faturado do mês',d=>d.fm??0,'#,##0.00',14],['Arrecadado do mês',d=>d.am??0,'#,##0.00',14],
-    ...MONTHS.map((k,i)=>[`Fat ${MESES[i]}/${k.slice(2,4)}`,d=>d.f[i]??null,'#,##0.00',12]),
-    ...MONTHS.map((k,i)=>[`Arr ${MESES[i]}/${k.slice(2,4)}`,d=>d.a[i]??null,'#,##0.00',12])
-  ];
-  const aoa=[cols.map(c=>c[0]),...rows.map(d=>cols.map(c=>{const v=c[1](d);return v==null?'':(typeof v==='number'&&c[2]==='#,##0.00'?Math.round(v*100)/100:v);}))];
-  const ws=XLSX.utils.aoa_to_sheet(aoa);
-  cols.forEach((c,j)=>{if(!c[2])return;for(let i=1;i<=rows.length;i++){const ref=XLSX.utils.encode_cell({r:i,c:j});if(ws[ref]&&typeof ws[ref].v==='number')ws[ref].z=c[2];}});
-  ws['!cols']=cols.map(c=>({wch:c[3]})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cols.length-1}})};
-  ws['!freeze']={xSplit:2,ySplit:1};
-  const info=[[ven?'Acompanhamento GC Leste – Matrículas com saldo vencido':p==null?'Acompanhamento GC Leste – Base de matrículas':'Acompanhamento GC Leste – Prioridade '+p],[],['Critério',ven?'Saldo vencido (saldo de conta – saldo parcelado) maior que zero, do maior para o menor':p==null?'Todas as prioridades (ver coluna Prioridade)':CRIT[p]],['Ação sugerida',ven?'Ver a coluna Prioridade de cada matrícula':p==null?'Ver ação por prioridade abaixo':ACAO[p]],['Matrículas',rows.length],
-    ['% do total de matrículas',filtered().length?rows.length/filtered().length:0],[ven?'Saldo vencido':'Saldo de conta',sum(rows.map(d=>ven?d.sv:d.s))],
-    ['Período',PERIODO],['Mês de referência',$('refMes').textContent],['Filtro município',fMun.value||'Todos'],['Filtro classificação',fCls.value||'Todas'],['Filtro matrícula',fMat.value.trim()||'Todas'],
-    ['Fonte',`${META.file} · ${META.origem}`],['Gerado em',dtBR(new Date())],
-    ...(p==null?[[],['Prioridade','Matrículas · ação sugerida'],...PRIOS.map(x=>[x,`${rows.filter(d=>d.pr===x).length} · ${ACAO[x]}`])]:[])];
-  const wi=XLSX.utils.aoa_to_sheet(info); if(wi.B6)wi.B6.z='0.0%'; if(wi.B7)wi.B7.z='#,##0.00'; wi['!cols']=[{wch:26},{wch:70}];
-  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Matrículas'); XLSX.utils.book_append_sheet(wb,wi,'Critério');
-  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  const fname=`TopGC_Leste_${ven?'Saldo_Vencido':p==null?'Base':'Prioridade_'+semAcento(p)}_${MONTHS[nm-1]||''}${SEL.mun.size===1?'_'+semAcento(fMun.value).replace(/[^A-Za-z0-9]+/g,'_'):SEL.mun.size>1?'_'+SEL.mun.size+'_municipios':''}.xlsx`;
-  if(btn)btn.disabled=true;
-  salvarArquivo(fname,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})).then(r=>avisoSalvo(r,fname))
-   .catch(e=>{const c=e&&e.code;if(c==='declined')return;if(c==='rate_limited')toast('Já existe um download aguardando confirmação.');else if(c==='too_large')toast('Arquivo grande demais para baixar aqui.');else toast('Não foi possível baixar o arquivo.');})
-   .finally(()=>{if(btn)btn.disabled=VAZIO;});
-}
-
-/* ---------- Resumo executivo em PDF (1 página A4) ---------- */
-const JSPDF={src:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',integrity:'sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA=='};
-function carregarScript(o){return new Promise((res,rej)=>{if(window.jspdf)return res();const s=document.createElement('script');s.src=o.src;s.integrity=o.integrity;s.crossOrigin='anonymous';s.referrerPolicy='no-referrer';s.onload=()=>res();s.onerror=()=>rej(new Error('Não foi possível carregar o gerador de PDF.'));document.head.appendChild(s);});}
-const pdfTxt=s=>String(s??'').replace(/[–—]/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/[▲]/g,'+').replace(/[▼]/g,'-').replace(/−/g,'-').replace(/[^\x00-\xFF…]/g,'');
-const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const miPdf=v=>'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' Mi';
-async function gerarResumoPDF(btn){
-  if(VAZIO){toast(MSG_VAZIO);return;}
-  btn.disabled=true; toast('Gerando o resumo executivo…');
-  try{
-    await carregarScript(JSPDF);
-    const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
-    const Co={mar:'#123A7A',az:'#2A60B8',cl:'#4A86D2',tri:'#DCE6EE',pre:'#05050D',mut:'#5b6578',lin:'#d9dee6',soft:'#EEF4F8',lar:'#C2560C',ok:'#1f8a70'};
-    const font=(sz,b,c)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...hex(c||Co.pre));};
-    const T=(s,x,y,o={})=>{font(o.sz||8,o.b,o.c);doc.text(pdfTxt(s),x,y,{align:o.al||'left',charSpace:o.cs||0});return doc.getTextWidth(pdfTxt(s));};
-    const fill=c=>doc.setFillColor(...hex(c)), draw=c=>doc.setDrawColor(...hex(c));
-    const rows=filtered(), M=10, W=190;
-    const k=C.totais(rows,MONTHS.length), F=k.F, A=k.A, S=k.S, SP=k.SP, SV=k.SV, fm=k.fm, am=k.am, last=MONTHS.length-1, nFat=k.nFat;
-    const mesRef=$('refMes').textContent;
-    const upd=(META.modificado||'').split(',')[0];
-    /* cabeçalho */
-    fill(Co.mar); doc.roundedRect(M,M,W,24,2,2,'F');
-    const logo=document.querySelector('.logo-box img'); if(logo&&logo.complete&&logo.naturalWidth){try{doc.addImage(logo,'PNG',14,15.6,34,12.1);}catch(e){}}
-    draw('#7f9cd0'); doc.setLineWidth(.25); doc.line(52,14,52,30);
-    T('ACOMPANHAMENTO GC',55,18.6,{sz:11.5,b:1,c:'#ffffff'}); draw('#7f9cd0'); doc.setLineWidth(.25); doc.line(118,14,118,30); T('LESTE',122,25.2,{sz:20,b:1,c:'#ffffff',cs:.8});
-    font(5.6,0,'#c9d6ea'); doc.text(doc.splitTextToSize(pdfTxt('SUPERINTENDÊNCIA LESTE · BASE TOP GC 15K · FATURAMENTO, ARRECADAÇÃO E COBRANÇA'),58),55,23.2);
-    T('Mês de referência',196,17,{sz:6.3,c:'#c9d6ea',al:'right'}); T(mesRef,196,22.6,{sz:11,b:1,c:'#ffffff',al:'right'});
-    T(`Última atualização: ${upd}`,196,27.6,{sz:6.3,c:'#c9d6ea',al:'right'});
-    const lst=(s,todos)=>s.size?(s.size>3?`${s.size} selecionados`:[...s].join(', ')):todos;
-    T(`Filtros · Município: ${lst(SEL.mun,'Todos')} · Classificação: ${lst(SEL.cls,'Todas')} · Matrícula: ${lst(SEL.mat,'Todas')} · ${N(rows.length)} matrículas`,M,38.3,{sz:6.6,c:Co.mut});
-    /* barras */
-    let y=41; draw(Co.lin); doc.setLineWidth(.2); fill('#ffffff'); doc.rect(M,y,W,32,'FD'); fill(Co.mar); doc.rect(M,y,2.6,32,'F');
-    const barra=(yy,tit,sub,dir,pct,cor)=>{const tw=T(tit,16,yy,{sz:8.6,b:1,c:Co.mar}); T(sub,16+tw+1,yy,{sz:6.4,c:Co.mut});
-      const pw=T(P(pct),196,yy,{sz:10.5,b:1,c:Co.mar,al:'right'}); T(dir,196-pw-1.5,yy,{sz:7,c:Co.mut,al:'right'});
-      fill(Co.tri); doc.rect(16,yy+2,180,3.2,'F'); fill(cor); doc.rect(16,yy+2,180*Math.max(0,Math.min(1,pct)),3.2,'F');};
-    const pm=k.pm, p=k.p;
-    const mesC=`${MESES[last]}/${(MONTHS[last]||'').slice(0,4)}`, cw2=(180-9)/4;
-    [[`FATURADO · ${mesC}`,R(fm),`${nFat}/${rows.length}`,Co.mar],[`ARRECADADO · ${mesC}`,R(am),`${P(pm)} do fat.`,Co.cl],['SALDO EM ABERTO',miPdf(S),`parc. ${miPdf(SP)}`,Co.lar],['SALDO VENCIDO',miPdf(SV),`${P(S?SV/S:0)} do saldo`,'#B42318']].forEach(([l,v,nt,cor],kk)=>{
-      const x=16+kk*(cw2+3); fill(cor); doc.roundedRect(x,y+12.6,cw2,11,1.2,1.2,'F');
-      T(l,x+2.5,y+15.6,{sz:5.2,b:1,c:'#dbe6f6'}); T(v,x+2.5,y+20.8,{sz:9.4,b:1,c:'#ffffff'}); T(nt,x+cw2-2.5,y+15.6,{sz:5.2,c:'#eef4fb',al:'right'});});
-    barra(y+5.5,'ARREC x FAT. ACUMULADO',`· ${PERIODO}`,`${miPdf(A)} de ${miPdf(F)} ·`,p,Co.cl);
-    draw(Co.tri); doc.line(16,y+25.5,196,y+25.5);
-    T(`Matrículas ${N(rows.length)}   ·   Atualização cadastral ${N(k.nCad)} matrículas`,16,y+29.6,{sz:6.4,c:Co.mut});
-    /* prioridade */
-    y=77; T('PRIORIDADE DE COBRANÇA',M,y,{sz:8.6,b:1,c:Co.mar}); draw(Co.cl); doc.setLineWidth(.35); doc.line(M,y+1.3,M+W,y+1.3);
-    y+=3.5; const cw=(W-6)/3, cores={'CRÍTICA':'#B42318','ALTA':'#E8710A','MÉDIA':'#F2B53A'}, totS=S||1;
-    ['CRÍTICA','ALTA','MÉDIA'].forEach((pr,i)=>{const x=M+i*(cw+3), c=C.cartaoPrio(rows,pr);
-      draw(Co.lin); doc.setLineWidth(.2); fill('#ffffff'); doc.rect(x,y,cw,23,'FD'); fill(cores[pr]); doc.rect(x,y,cw,1.3,'F');
-      T(pr,x+3,y+5.6,{sz:8,b:1,c:Co.mar});
-      const nw=T(N(c.n),x+3,y+11,{sz:11,b:1,c:Co.mar}); const mw=T(' matrículas',x+3+nw,y+11,{sz:7}); T(`${P(c.pctN)} do total`,x+3+nw+mw+1.5,y+11,{sz:6.4,b:1,c:Co.mut});
-      const sw=T(R(c.s),x+3,y+15.6,{sz:8,b:1}); T(`(${P(c.s/totS)})`,x+3+sw+1.2,y+15.6,{sz:6.4,c:Co.mut});
-      T(`parcelado ${R(c.sp)} · vencido ${R(c.sv)}`,x+3,y+19.2,{sz:5.6,c:Co.mut});
-      const aw=T('Ação:',x+3,y+22,{sz:5.8,b:1}); T(doc.splitTextToSize(pdfTxt(ACAO[pr]),cw-6-aw)[0],x+3+aw+1,y+22,{sz:5.8});});
-    /* gráficos */
-    y=107; const gw=(W-4)/2;
-    const graf=(x,tit,sub,ch,nota)=>{draw(Co.lin); fill('#ffffff'); doc.rect(x,y,gw,72,'FD'); const tw=T(tit,x+3,y+5.2,{sz:8.2,b:1,c:Co.mar}); T(sub,x+3+tw+1.5,y+5.2,{sz:5.8,c:Co.mut}); draw(Co.cl); doc.line(x+3,y+6.6,x+gw-3,y+6.6);
-      if(ch){const img=ch.toBase64Image('image/png',1), r=ch.canvas.width/ch.canvas.height; let iw=gw-6, ih=iw/r; const mh=nota?56:61; if(ih>mh){ih=mh;iw=ih*r;} doc.addImage(img,'PNG',x+(gw-iw)/2,y+8,iw,ih);}
-      if(nota){font(5.6,0,Co.mut); doc.text(doc.splitTextToSize(pdfTxt(nota),gw-6).slice(0,2),x+3,y+67.6);}};
-    graf(M,'FATURAMENTO X ARRECADAÇÃO',`${PERIODO} · Delta vs mês anterior (R$ mi)`,chCol,null);
-    {const s=C.serieMensal(rows,MONTHS.length), m=C.mediasMensais(s.f,s.a), bx=M+3, vx=M+gw-3;
-     draw(Co.tri); doc.setLineWidth(.2); doc.line(bx,y+57.5,vx,y+57.5);
-     [[`Média de arrecadação/mês (${m.nm} meses)`,R(m.mA),Co.cl,y+62],[`Média de faturamento/mês (${m.nm} meses)`,R(m.mF),Co.mar,y+67]].forEach(([l,v,cor,yy])=>{
-       fill(cor); doc.circle(bx+1.2,yy-1,1.1,'F'); T(l,bx+3.6,yy,{sz:6.6,c:Co.mut}); T(v,vx,yy,{sz:7.6,b:1,c:Co.mar,al:'right'});});
-     T(`arrecadação média: ${P(m.pct)} do faturado`,vx,y+70.6,{sz:5.4,c:Co.mut,al:'right'});}
-    graf(M+gw+4,'MACRO CLUSTER',`Pareto 80/20 · ${(document.querySelector('#segPareto .on')||{}).textContent||''}`,chLin,($('paretoNota').innerText||'').replace(' · clique numa barra para ver as matrículas',''));
-    /* resumo executivo */
-    y=183; const itens=[...document.querySelectorAll('#resumo li')].map(li=>li.innerText); font(6.9,0,'#ffffff');
-    const linhas=itens.map(t=>doc.splitTextToSize(pdfTxt(t),W-11)); const hR=9+sum(linhas.map(l=>l.length))*3.15+1;
-    fill(Co.mar); doc.roundedRect(M,y,W,hR,1.6,1.6,'F'); T('RESUMO EXECUTIVO',M+3,y+5.4,{sz:8.2,b:1,c:'#ffffff'});
-    let yy=y+10; linhas.forEach(l=>{fill('#9fc0ec'); doc.circle(M+4,yy-1,.55,'F'); font(6.9,0,'#ffffff'); doc.text(l,M+6.5,yy); yy+=l.length*3.15;});
-    /* tabelas top 5 */
-    y=y+hR+4.5;
-    const cols=[['#',5,'r'],['Matrícula',14],['Cliente',43],['Município',17],['Macro cluster',19],['Faturado',18,'r'],['Arrecadado',18,'r'],['% Arrec.',11,'r'],['Saldo (fat-arr)',17,'r'],['Saldo de conta',18,'r'],['Faturas',10,'r']];
-    const tabela=(tit,lista,cor)=>{T(tit,M,y,{sz:8.2,b:1,c:Co.mar}); draw(cor); doc.setLineWidth(.35); doc.line(M,y+1.3,M+W,y+1.3); y+=2.6;
-      fill(Co.mar); doc.rect(M,y,W,4.6,'F'); let x=M; cols.forEach(([h,w,a])=>{T(h,a?x+w-1:x+1,y+3.2,{sz:5.6,b:1,c:'#ffffff',al:a?'right':'left'}); x+=w;}); y+=4.6;
-      if(!lista.length){T('Nenhuma matrícula no filtro atual.',M+2,y+3.6,{sz:6.4,c:Co.mut}); y+=5.2; return;}
-      lista.forEach((d,i)=>{
-        const v=[String(i+1),String(d.m),d.n,d.c,mcNome(d.mc),R(d.F),R(d.A),P(d.pct),R(d.sa),R(d.s),N(d.qv)];
-        font(5.9,0); const nomeL=doc.splitTextToSize(pdfTxt(d.n),cols[2][1]-1.6).slice(0,2);
-        const rh=Math.max(4.3,1.5+nomeL.length*2.25);
-        if(i%2){fill('#f4f6f9'); doc.rect(M,y,W,rh,'F');}
-        let x=M;
-        cols.forEach(([h,w,a],j)=>{font(5.9,j===9,j===7?(d.pct<.5?'#B42318':d.pct<.95?Co.lar:Co.mar):Co.pre);
-          if(j===2){ const y0=y+(rh-nomeL.length*2.25)/2+1.75; nomeL.forEach((l,kk)=>doc.text(l,x+1,y0+kk*2.25)); x+=w; return; }
-          let s=pdfTxt(v[j]); while(doc.getTextWidth(s)>w-1.6&&s.length>3) s=s.slice(0,-2)+'…'; if(doc.getTextWidth(s)>w-1.6) s=s.slice(0,-1);
-          doc.text(s,a?x+w-1:x+1,y+rh/2+1,{align:a?'right':'left'}); x+=w;});
-        draw(Co.lin); doc.setLineWidth(.1); doc.line(M,y+rh,M+W,y+rh); y+=rh;});
-      y+=3.4;};
-    const crit=rows.filter(d=>d.pr==='CRÍTICA').sort((a,b)=>b.s-a.s).slice(0,5);
-    const reg=rows.filter(d=>d.pr==='REGULAR').sort((a,b)=>b.F-a.F).slice(0,5);
-    tabela('TOP 5 CRÍTICAS · por saldo de conta',crit,'#B42318');
-    tabela('TOP 5 REGULARES · por faturamento',reg,Co.cl);
-    T(`Gerado em ${dtBR(new Date())} · Fonte: ${META.file||''} · Período ${PERIODO}`,M,293.5,{sz:5.4,c:Co.mut});
-    const fname=`TopGC_Leste_Resumo_Executivo_${MONTHS[last]||''}.pdf`;
-    avisoSalvo(await salvarArquivo(fname,doc.output('blob')),fname);
-  }catch(e){const c=e&&e.code; if(c==='declined'){} else if(c==='rate_limited') toast('Já existe um download aguardando confirmação.'); else toast(e&&e.message&&!c?e.message:'Não foi possível gerar o resumo.');}
-  finally{btn.disabled=VAZIO;}
-}
-$('btnResumo').addEventListener('click',e=>gerarResumoPDF(e.currentTarget));
-$('btnBaseXls').addEventListener('click',e=>exportPrio(null,e.currentTarget));
-
-/* ---------- balão com o motivo da prioridade ---------- */
-function motivoPr(d){
-  const p=d.pct, s=d.sv||0, q=d.qv||0, pc=P(p), sv=R(s);
-  const {raw,travou,pr:calc}=C.classificar(p,s,q);
-  const m=[];
-  if(raw==='CRÍTICA'){ if(p<0.5) m.push(`% arrecadado de ${pc} (abaixo de 50%)`); if(s>=1e6) m.push(`saldo vencido de ${sv} (≥ R$ 1 mi)`); }
-  else if(raw==='ALTA'){ if(p>=0.5&&p<0.75) m.push(`% arrecadado de ${pc} (entre 50% e 74,9%)`); if(s>=3e5) m.push(`saldo vencido de ${sv} (≥ R$ 300 mil)`); }
-  else if(raw==='MÉDIA'){ if(p>=0.75&&p<0.95) m.push(`% arrecadado de ${pc} (entre 75% e 94,9%)`); if(s>=1e5) m.push(`saldo vencido de ${sv} (≥ R$ 100 mil)`); }
-  else if(raw==='BAIXA'){ m.push(`% arrecadado de ${pc} (≥ 95%)`,`saldo vencido de ${sv} (< R$ 100 mil)`,`${N(q)} faturas em aberto (mais de 1)`); }
-  else { m.push(`% arrecadado de ${pc} (≥ 95%)`,`saldo vencido de ${sv} (< R$ 100 mil)`,`${N(q)} fatura${q===1?'':'s'} em aberto (até 1)`); }
-  let h=`<b class="tp-h p-${d.pr}">${d.pr}</b><div class="tp-m">${d.m} · ${esc(d.n)}</div><div class="tp-l">Por quê:</div><ul>${m.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-  if(travou) h+=`<div class="tp-n">A regra daria <b>${raw}</b>, mas quem arrecadou 95% ou mais fica no máximo em MÉDIA.</div>`;
-  if(d.aj) h+=`<div class="tp-n"><b>Ajuste manual:</b> ${esc(AJUSTES[d.m]?.motivo||'')} · pela regra seria <b>${calc}</b>.</div>`;
-  return h;
-}
-const pillPr=d=>`<span class="pill p-${d.pr} tp" tabindex="0" data-m="${d.m}">${d.pr}</span>`;
-(function(){
-  const tip=document.createElement('div'); tip.id='tipPr'; tip.setAttribute('role','tooltip'); tip.hidden=true; document.body.appendChild(tip);
-  const achar=m=>DATA.find(x=>String(x.m)===String(m));
-  const mostrar=el=>{const d=achar(el.dataset.m); if(!d) return; tip.innerHTML=motivoPr(d); tip.hidden=false;
-    const host=el.closest('dialog')||document.body; if(tip.parentNode!==host) host.appendChild(tip);
-    const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
-    let x=r.left+r.width/2-w/2; x=Math.max(8,Math.min(x,window.innerWidth-w-8));
-    let y=r.top-h-10; let emb=false; if(y<8){y=r.bottom+10;emb=true;}
-    tip.style.left=x+'px'; tip.style.top=y+'px'; tip.classList.toggle('emb',emb);
-    tip.style.setProperty('--ax',(r.left+r.width/2-x)+'px');};
-  const esconder=()=>{tip.hidden=true;};
-  document.addEventListener('mouseover',e=>{const el=e.target.closest('.pill.tp'); if(el) mostrar(el);});
-  document.addEventListener('mouseout',e=>{const el=e.target.closest('.pill.tp'); if(el&&!el.contains(e.relatedTarget)) esconder();});
-  document.addEventListener('focusin',e=>{const el=e.target.closest('.pill.tp'); if(el) mostrar(el);});
-  document.addEventListener('focusout',e=>{if(e.target.closest('.pill.tp')) esconder();});
-  document.addEventListener('click',e=>{const el=e.target.closest('.pill.tp'); if(el){e.stopPropagation(); tip.hidden?mostrar(el):esconder();} else esconder();},true);
-  window.addEventListener('scroll',esconder,true);
-})();
-
-function render(){
-  const rows=filtered(), parts=[];
-  const lista=(s,n)=>s.size>3?`${s.size} ${n}`:esc([...s].join(', '));
-  if(SEL.mun.size)parts.push('Município: <b>'+lista(SEL.mun,'municípios')+'</b>');
-  if(SEL.cls.size)parts.push('Classificação: <b>'+lista(SEL.cls,'classificações')+'</b>');
-  if(SEL.mat.size)parts.push('Matrícula: <b>'+lista(SEL.mat,'matrículas')+'</b>');
-  $('activeFilter').innerHTML=VAZIO?MSG_VAZIO:(parts.length?parts.join(' · '):'Sem filtro: <b>todas as matrículas da Leste</b>')+` · ${rows.length} matrícula(s)`;
-  const k=kpis(rows);charts(rows);tabCls(rows);tabTop(rows);prio(rows);cad(rows);legendaCriterios(rows);resumo(rows,k);
-}
-$('btnReset').addEventListener('click',()=>{SEL.mun.clear();SEL.cls.clear();SEL.mat.clear();msFechar();msRefresh();render();});
-
-/* ---------- leitura dos arquivos ---------- */
-const ehPlanilha=n=>/\.(xlsx|xls)$/i.test(n)&&!n.startsWith('~$')&&!n.startsWith('.');
-const ehAjustes=n=>/ajuste/i.test(n);
-const MSG_LAYOUT='Nenhuma planilha tem o layout da aba "Top GC 15K". Colunas obrigatórias: Matricula, CIDADE, CLASSIFICACAO, as colunas de meses (cabeçalho com data), Total Geral (depois do faturamento), as colunas de meses da arrecadação, Total Geral (depois da arrecadação), QTD faturas e Saldo de Conta.';
-function lerPlanilha(buf){
-  if(!window.XLSX) throw new Error('O leitor de planilhas não carregou. Verifique a conexão e recarregue a página.');
-  return XLSX.read(new Uint8Array(buf),{type:'array',cellDates:false}); // Uint8Array: aceita também arquivos vindos da página de introdução
-}
-const matriz=ws=>XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
-/** Base: primeira aba com o cabeçalho Matricula + Saldo de Conta (mesma regra do original). */
-function lerBase(wb){
-  let lastErr=null;
-  for(const name of wb.SheetNames){
-    try{const r=C.lerAba(matriz(wb.Sheets[name])); if(r){r.sheet=name;
-      // aba "Arrecadação" do mesmo arquivo: separa a fatura a vencer e os pagamentos ainda não baixados no saldo
-      try{const n=wb.SheetNames.find(x=>/^ARRECADA/.test(C.norm(x))); const a=n?C.lerArrecadacao(matriz(wb.Sheets[n])):null; if(a){r.dataBase=C.serialBR(C.marcarAVencer(r.rows,r.months,a)); r.abaArrec=n;}}catch(e){}
-      return r;}}catch(e){lastErr=e;}
-  }
-  if(lastErr) throw lastErr;
-  return null;
-}
-function lerArqAjustes(wb){
-  for(const name of wb.SheetNames){const r=C.lerAjustes(matriz(wb.Sheets[name])); if(r) return r;}
-  throw new Error('não tem uma aba com as colunas Matricula, Prioridade, Motivo e Data.');
-}
-/**
- * Recebe a lista de arquivos (da pasta ou escolhidos) e monta a base.
- * cands: [{name, path, get:()=>Promise<File>}]
- */
-async function carregarArquivos(cands,origem,novoModo){
-  const files=[];
-  for(const c of cands){try{const f=await c.get();files.push({c,f});}catch(e){}}
-  if(!files.length) throw new Error(`Nenhuma planilha (.xlsx ou .xls) encontrada em ${esc(origem.nome)} (incluindo subpastas).`);
-  const aj=files.filter(x=>ehAjustes(x.c.name)).sort((a,b)=>b.f.lastModified-a.f.lastModified);
-  const base=files.filter(x=>!ehAjustes(x.c.name));
-  // base: prioriza nomes com 15K/GC/TOP/LEST e depois o arquivo mais novo
-  const score=n=>(/15k/i.test(n)?4:0)+(/\bgc\b|gc[_\s-]|top/i.test(n)?2:0)+(/lest/i.test(n)?1:0);
-  base.sort((x,y)=>score(y.c.name)-score(x.c.name)||y.f.lastModified-x.f.lastModified);
-  const tentados=[]; let r=null, usado=null;
-  for(const x of base.slice(0,25)){
-    if(x.f.size>60e6){tentados.push(`${x.c.path}: arquivo acima de 60 MB`);continue;}
-    try{ r=lerBase(lerPlanilha(await x.f.arrayBuffer())); if(r){usado=x;break;} tentados.push(`${x.c.path}: nenhuma aba com as colunas Matricula e Saldo de Conta`); }
-    catch(e){tentados.push(`${x.c.path}: ${e.message}`);}
-  }
-  if(!r) throw new Error(MSG_LAYOUT+(tentados.length?'<ul>'+tentados.slice(0,5).map(t=>`<li>${esc(t)}</li>`).join('')+'</ul>':''));
-  // ajustes manuais (opcional)
-  let ajustes={}, ajInfo=null, ajErro=null;
-  if(aj.length){
-    try{const a=lerArqAjustes(lerPlanilha(await aj[0].f.arrayBuffer())); ajustes=a.ajustes; ajInfo={file:aj[0].c.path,n:a.n,modificado:dtBR(new Date(aj[0].f.lastModified))};}
-    catch(e){ajErro=`${aj[0].c.path}: ${e.message}`;}
-  }
-  const meta={origem:origem.rotulo,pasta:origem.nome,file:usado.c.path,sheet:r.sheet,modificado:dtBR(new Date(usado.f.lastModified)),carregado:dtBR(new Date()),
-    ajustes:ajInfo,ajErro,faltamOpcionais:r.faltamOpcionais,dataBase:r.dataBase||null,abaArrec:r.abaArrec||null,ignorados:files.filter(x=>x!==usado&&x!==aj[0]).map(x=>x.c.path)};
-  modo=novoModo;
-  prep({months:r.months,rows:r.rows,ajustes,meta});
-  return r;
-}
-
-/* ---------- conexão da pasta ---------- */
-// Guarda só a referência da última pasta (sem conteúdo), no IndexedDB deste navegador.
-const idb={
-  open(){return new Promise((res,rej)=>{const r=indexedDB.open('topgc_leste',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});},
-  async get(k){try{const db=await this.open();return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}catch(e){return undefined;}},
-  async set(k,v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}catch(e){}},
-  async del(k){try{const db=await this.open();await new Promise(res=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res;});}catch(e){}}
-};
-let pasta=null, pastaPendente=false, modo=null; // modo: 'pasta' | 'lista'
-function msg(t,tipo){const m=$('srcMsg');m.hidden=!t;m.className='msg'+(tipo?' '+tipo:'');m.innerHTML=t||'';}
-function busy(b){['btnPasta','btnArquivo','btnRecarregar','btnDesconectar'].forEach(id=>$(id).disabled=b);}
-function status(){
-  const m=META, el=$('srcStatus'), info=$('srcInfo');
-  const conectado=!VAZIO;
-  if(modo==='retrato'){
-    el.innerHTML=`<span title="Retrato com dados" class="dot ok"></span>Retrato gerado em <b>${esc(m.retrato||m.carregado)}</b> · Última atualização da base: <b>${esc(m.modificado)}</b>`;
-    el.title=`${m.file}${m.sheet?' (aba '+m.sheet+')':''}`;
-    info.className='msg info'; info.innerHTML=`<b>Base:</b> ${esc(m.file)} · ${N(DATA.length)} matrículas, ${MONTHS.length} meses${m.ajustes?` · <b>Ajustes manuais:</b> ${N(m.ajustes.n)} matrícula(s)`:''}<br><b>Arquivo com dados de clientes:</b> compartilhe só com quem pode ver essas informações. Os números não se atualizam sozinhos; para a versão mais nova, gere um novo arquivo na página de introdução.`; info.hidden=false;
-    ['btnPasta','btnRecarregar','btnDesconectar','btnArquivo'].forEach(id=>$(id).hidden=true);
-    return;
-  }
-  if(conectado){
-    el.innerHTML=`<span title="Dados carregados" class="dot ok"></span>Última atualização: <b>${esc(m.modificado)}</b>`;
-    el.title=`${m.file}${m.sheet?' (aba '+m.sheet+')':''} · carregado em ${m.carregado}`;
-    const lin=[`<b>${modo==='pasta'||modo==='input'?'Pasta':'Origem'}:</b> ${esc(m.pasta)} · <b>carregado em</b> ${esc(m.carregado)}`,
-      `<b>Base:</b> ${esc(m.file)} (aba "${esc(m.sheet)}", modificado em ${esc(m.modificado)}) · ${N(DATA.length)} matrículas, ${MONTHS.length} meses`,
-      m.ajustes?`<b>Ajustes manuais:</b> ${esc(m.ajustes.file)} · ${N(m.ajustes.n)} matrícula(s)`:m.ajErro?`<b>Ajustes manuais:</b> arquivo com erro, não aplicado (veja o aviso abaixo)`:`<b>Ajustes manuais:</b> nenhum arquivo ajustes.xlsx encontrado`];
-    if(m.ignorados&&m.ignorados.length) lin.push(`<b>Outros arquivos (não usados):</b> ${m.ignorados.slice(0,6).map(esc).join(', ')}${m.ignorados.length>6?` e mais ${m.ignorados.length-6}`:''}`);
-    info.className='msg info'; info.innerHTML=lin.join('<br>'); info.hidden=false;
-  } else if(pasta&&pastaPendente){
-    el.innerHTML=`<span class="dot warn"></span>Última pasta: <b>${esc(pasta.name)}</b> · clique em <b>Recarregar</b> para permitir a leitura`; el.title='';
-    info.hidden=true;
-  } else {
-    el.innerHTML=`<span class="dot warn"></span><b>${MSG_VAZIO}</b> Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC 15K.`; el.title='Os dados são lidos só neste navegador e não são enviados para nenhum lugar.';
-    info.hidden=true;
-  }
-  const tem=conectado||!!pasta;
-  $('btnRecarregar').hidden=!tem; $('btnDesconectar').hidden=!tem;
-  $('btnPasta').textContent=tem?'Trocar pasta':'Conectar pasta';
-}
-function avisos(){
-  const m=META, a=[];
-  if(m.ajErro) a.push(`<b>Ajustes manuais não aplicados</b> — ${esc(m.ajErro)}`);
-  if(m.faltamOpcionais&&m.faltamOpcionais.length) a.push(`Colunas opcionais ausentes (os campos ficam vazios ou zerados): ${m.faltamOpcionais.map(esc).join(', ')}.`);
-  if(!m.ajustes&&!m.ajErro) a.push('Nenhum arquivo de ajustes manuais (ajustes.xlsx) na pasta: prioridades só pela regra.');
-  msg(a.length?a.join('<br>'):'', a.length?'warn':'');
-}
-async function lerPasta(){
-  busy(true); msg('Lendo a pasta…');
-  try{const c=[];for await (const x of walk(pasta)) c.push(x); await carregarArquivos(c,{rotulo:'Pasta '+pasta.name,nome:pasta.name},'pasta'); avisos();}
-  catch(e){msg(e.message,'err');}
-  finally{busy(false); status();}
-}
-async function* walk(dir,depth=0,path=''){
-  for await (const [name,h] of dir.entries()){
-    if(name.startsWith('.'))continue;
-    if(h.kind==='directory'){if(depth<6) yield* walk(h,depth+1,path+name+'/');}
-    else if(ehPlanilha(name)) yield {name,path:path+name,get:()=>h.getFile()};
-  }
-}
-async function permitir(h){
-  if(await h.queryPermission({mode:'read'})==='granted') return true;
-  return await h.requestPermission({mode:'read'})==='granted';
-}
-$('btnPasta').addEventListener('click',async()=>{
-  if(!window.showDirectoryPicker){ $('inDir').click(); return; }
-  try{
-    const h=await window.showDirectoryPicker({id:'topgc_leste',mode:'read'});
-    pasta=h; pastaPendente=false; await idb.set('pasta',h); await lerPasta();
-  }catch(e){
-    if(e.name==='AbortError') return;
-    $('inDir').click(); // navegador sem permissão para o seletor: usa o modo alternativo (só leitura)
-  }
-});
-$('btnRecarregar').addEventListener('click',async()=>{
-  if(pasta){ try{ if(!await permitir(pasta)){msg('Permissão de leitura negada para a pasta.','err');return;} }catch(e){msg('Não foi possível acessar a pasta. Conecte de novo.','err');return;} pastaPendente=false; return lerPasta(); }
-  if(modo==='input') return $('inDir').click();
-  if(modo==='lista') return $('inFile').click();
-});
-$('btnDesconectar').addEventListener('click',async()=>{
-  pasta=null; pastaPendente=false; modo=null; await idb.del('pasta');
-  SEL.mun.clear(); SEL.cls.clear(); SEL.mat.clear(); msFechar();
-  const dlg=$('dlg'); if(dlg.open) dlg.close();
-  prep(VAZIO_DS); msg('Pasta desconectada. Nenhum dado ficou guardado neste navegador.');
-});
-$('inDir').addEventListener('change',async e=>{
-  const all=[...e.target.files];
-  const fl=all.filter(f=>ehPlanilha(f.name)&&(f.webkitRelativePath||'').split('/').length<=8);
-  const raiz=(all[0]?.webkitRelativePath||'').split('/')[0]||'pasta';
-  if(!all.length) return;
-  pasta=null; pastaPendente=false; await idb.del('pasta');
-  busy(true); msg('Lendo a pasta…');
-  try{await carregarArquivos(fl.map(f=>({name:f.name,path:f.webkitRelativePath||f.name,get:async()=>f})),{rotulo:'Pasta '+raiz,nome:raiz},'input'); avisos();}
-  catch(err){msg(err.message,'err');} finally{busy(false); status(); e.target.value='';}
-});
-$('btnArquivo').addEventListener('click',()=>$('inFile').click());
-$('inFile').addEventListener('change',async e=>{
-  const fl=[...e.target.files].filter(f=>ehPlanilha(f.name)); if(!e.target.files.length) return;
-  pasta=null; pastaPendente=false; await idb.del('pasta');
-  busy(true); msg('Lendo a planilha…');
-  try{await carregarArquivos(fl.map(f=>({name:f.name,path:f.name,get:async()=>f})),{rotulo:'Arquivo',nome:fl.length===1?fl[0].name:`${fl.length} arquivos escolhidos`},'lista'); avisos();}
-  catch(err){msg(err.message,'err');} finally{busy(false); status(); e.target.value='';}
-});
-
-/* ---------- inicialização: abre vazio ---------- */
-prep(VAZIO_DS);
-iniciarDL();
-if(!window.Chart||!window.XLSX) msg('Não foi possível carregar as bibliotecas do painel (gráficos/planilhas). Verifique a conexão com a internet e recarregue a página.','err');
-const GERADOR=/[?&]gerador=1(&|$)/.test(location.search);
-if(window.DADOS_EMBUTIDOS){ modo='retrato'; prep(window.DADOS_EMBUTIDOS); }
-else if(!GERADOR) (async()=>{
-  await idb.del('dados_v2'); // limpa a cópia da base salva por versões antigas, se existir
-  const h=await idb.get('pasta');
-  if(h&&h.queryPermission){
-    pasta=h;
-    try{
-      if(await h.queryPermission({mode:'read'})==='granted') await lerPasta();
-      else {pastaPendente=true; status();}
-    }catch(e){pasta=null; status();}
-  }
-})();
-
-/* ---------- retrato: um arquivo .html com o painel e os dados atuais (gerado pela página de introdução) ---------- */
-const PREFIXO_RETRATO='TopGC_Leste_Painel';
-async function paraDataURL(url){const b=await (await fetch(url)).blob();return await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});}
+/* ---------- retrato: um arquivo .html com o painel e os dados (gerado pela página de introdução) ---------- */
+async function paraDataURL(url){const b=await (await fetch(url)).blob();return await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)})}
 async function gerarRetratoHTML(){
-  if(VAZIO||!DS_ATUAL) throw new Error('Nenhum dado carregado para gerar o arquivo.');
+  if(!ROWS.length)throw new Error('Nenhum dado carregado para gerar o arquivo.');
   const base=location.href.split('?')[0].replace(/[^/]*$/,'');
-  const txt=async f=>{const r=await fetch(base+f,{cache:'no-store'}); if(!r.ok) throw new Error('Não foi possível ler '+f+'.'); return r.text();};
-  let html=await txt('index.html');
-  const css=await txt('css/style.css'), calc=await txt('js/calculos.js'), app=await txt('js/app.js');
-  const logo=await paraDataURL(base+'../img/logo-aguas-do-rio.png'), ico=await paraDataURL(base+'../img/favicon-32.png'), ico2=await paraDataURL(base+'../img/favicon-192.png'), apple=await paraDataURL(base+'../img/apple-touch-icon.png');
-  const agora=dtBR(new Date());
-  const ds={months:DS_ATUAL.months,rows:DS_ATUAL.rows,ajustes:DS_ATUAL.ajustes||{},meta:{...DS_ATUAL.meta,retrato:agora}};
-  const js=s=>s.replace(/<\/script/gi,'<\\/script');
-  const troca=(a,b)=>{if(!html.includes(a)) throw new Error('Estrutura da página não reconhecida ('+a.slice(0,30)+').'); html=html.split(a).join(b);};
+  const txt=async f=>{const r=await fetch(base+f,{cache:'no-store'});if(!r.ok)throw new Error('Não foi possível ler '+f+'.');return r.text()};
+  let html=await txt('index.html');const css=await txt('css/style.css'),app=await txt('js/app.js');
+  const img=async f=>paraDataURL(base+'../img/'+f);
+  const agora=new Date().toLocaleString('pt-BR');
+  const dados={rows:ROWS,meta:{...META,retrato:agora}};
+  const js=x=>x.replace(/<\/script/gi,'<\\/script');
+  const troca=(a,b)=>{if(!html.includes(a))throw new Error('Estrutura da página não reconhecida.');html=html.split(a).join(b)};
   troca('<link rel="stylesheet" href="css/style.css">','<style>\n'+css+'\n</style>');
-  troca('<script src="js/calculos.js"></script>','<script>window.DADOS_EMBUTIDOS='+JSON.stringify(ds).replace(/</g,'\\u003c')+';</script>\n<script>\n'+js(calc)+'\n</script>');
-  troca('<script src="js/app.js"></script>','<script>\n'+js(app)+'\n</script>');
-  troca('src="../img/logo-aguas-do-rio.png"','src="'+logo+'"');
-  troca('href="../img/favicon-32.png"','href="'+ico+'"'); troca('href="../img/favicon-192.png"','href="'+ico2+'"'); troca('href="../img/apple-touch-icon.png"','href="'+apple+'"');
+  troca('<script src="js/app.js"></script>','<script>window.DADOS_EMBUTIDOS='+JSON.stringify(dados).replace(/</g,'\\u003c')+';</script>\n<script>\n'+js(app)+'\n</script>');
+  troca('src="../img/logo-aguas-do-rio.png"','src="'+await img('logo-aguas-do-rio.png')+'"');
+  troca('href="../img/favicon-32.png"','href="'+await img('favicon-32.png')+'"');troca('href="../img/favicon-192.png"','href="'+await img('favicon-192.png')+'"');troca('href="../img/apple-touch-icon.png"','href="'+await img('apple-touch-icon.png')+'"');
   html=html.replace(/<a class="voltar"[^>]*>[\s\S]*?<\/a>/,'');
-  html=html.replace(/<title>([^<]*)<\/title>/,(m0,x)=>'<title>'+x+' · '+agora.split(',')[0]+'</title>');
-  return {html,nome:`${PREFIXO_RETRATO}_${MONTHS[MONTHS.length-1]||''}.html`};
+  return {html,nome:'GC10K_Leste_Painel_'+META.ref+'.html'};
+}
+window.gerarRetratoHTML=gerarRetratoHTML;
+
+function status(){
+  if(!ROWS.length){$('srcStatus').innerHTML='<span class="dot warn"></span><b>Nenhuma base carregada.</b> Conecte a pasta ou abra a planilha.';return}
+  $('srcStatus').innerHTML=RETRATO?`<span class="dot ok"></span><b>Retrato de ${esc(RETRATO)}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · os números não se atualizam · <b>contém dados de clientes</b>`
+   :`<span class="dot ok"></span><b>${esc(META.origem||'Planilha')}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · saldo do ${esc(META.saldo)} · acionamentos salvos neste navegador`;
+}
+function afterLoad(){
+  {const c={};ROWS.forEach(r=>c[r.resp]=(c[r.resp]||0)+1);RESP_ORD=Object.keys(c).filter(k=>k!=='Sem responsável').sort((a,b)=>c[b]-c[a]).concat('Sem responsável')}
+  const mi=+META.ref.slice(5,7)-1;$('refMes').textContent=MESES_L[mi]+'/'+META.ref.slice(0,4);$('refNote').textContent='Saldo de '+META.saldo;
+  buildFilters();syncF();status();renderCrit();render();
+}
+
+/* ---------- eventos ---------- */
+function syncF(){$('fMc').value=F.mc;$('fResp').value=F.resp;$('fAc').value=F.ac;$('fSt').value=F.st;$('fQ').value=F.q}
+function setSeg(id,attr,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset[attr]===v))}
+[['fMc','mc'],['fResp','resp'],['fAc','ac'],['fSt','st']].forEach(([id,k])=>$(id).onchange=e=>{F[k]=e.target.value;if(k==='ac'&&F.ac){vFila=0;setSeg('segFila','v','0')}render()});
+let qT;$('fQ').oninput=e=>{clearTimeout(qT);qT=setTimeout(()=>{F.q=e.target.value;render()},200)};
+$('btnReset').onclick=()=>{Object.keys(F).forEach(k=>F[k]='');vFila=20;sortK='ay';setSeg('segFila','v','20');syncF();render()};
+$('segFila').onclick=e=>{const b=e.target.closest('button');if(!b)return;vFila=+b.dataset.v;setSeg('segFila','v',b.dataset.v);renderFila(filtered())};
+document.querySelectorAll('#segMat button').forEach(b=>b.addEventListener('click',()=>{mMat=b.dataset.m;setSeg('segMat','m',mMat);try{renderCharts(filtered())}catch(err){console.error(err);toast('Não consegui redesenhar o gráfico.')}}));
+$('tFila').onclick=e=>{const h=e.target.closest('th[data-sort]');if(h){sortK=h.dataset.sort;renderFila(filtered());return}const tr=e.target.closest('tr.rk');if(tr){if(LST)LST.back=false;openDet(tr.dataset.m)}};
+$('tFila').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDet(tr.dataset.m)}};
+$('resps').onclick=e=>{const l=e.target.closest('.rc-l');if(l){hideTip();const rp=l.dataset.resp,ak=l.dataset.ac,a=ACOES.find(x=>x.k===ak);const ttl=l.closest('.rc').querySelector('.rc-h b').textContent;openList({t:ak+' · '+ttl,sub:rp+' · '+CRIT[ak],f:r=>r.resp===rp&&r.ac===ak,o:(x,y)=>y.s-x.s,lvl:COR[a?a.sev:0],chips:a&&a.sev>=2});return}
+  const m=e.target.closest('[data-msg]');if(m){const k=m.dataset.msg,R=selRows(k);if(!R.length){toast('Marque ao menos uma ação com matrículas.');return}openMsg(R,k==='Sem responsável'?'':k);return}
+  const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Marque ao menos uma ação com matrículas.');return}xls(R,k+' - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
+$('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
+$('kpis').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
+$('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
+$('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
+$('btnConsXls').onclick=xlsCons;
+$('btnAuto').onclick=regAuto;
+$('tCons').onclick=e=>{const tr=e.target.closest('tr.rk');if(tr){if(LST)LST.back=false;openDet(tr.dataset.m)}};
+$('tCons').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDet(tr.dataset.m)}};
+const tip=$('tipAc');
+function hideTip(){tip.hidden=true}
+function showTip(el){const ak=el.dataset.ac;if(!CRIT[ak])return;const a=ACOES.find(x=>x.k===ak);
+  tip.style.setProperty('--c',COR[a?a.sev:0]);tip.innerHTML='<b>'+esc(ak)+'</b>'+esc(CRIT[ak])+'<small>Clique para ver as matrículas</small>';tip.hidden=false;
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  let x=Math.min(Math.max(8,r.left),innerWidth-tw-8),y=r.top-th-8;if(y<8)y=r.bottom+8;tip.style.left=x+'px';tip.style.top=y+'px'}
+$('resps').addEventListener('mouseover',e=>{const l=e.target.closest('.rc-l');if(l)showTip(l)});
+$('resps').addEventListener('mouseout',e=>{const l=e.target.closest('.rc-l');if(l&&!l.contains(e.relatedTarget))hideTip()});
+$('resps').addEventListener('focusin',e=>{const l=e.target.closest('.rc-l');if(l)showTip(l)});
+$('resps').addEventListener('focusout',hideTip);
+addEventListener('scroll',hideTip,{passive:true});
+$('btnMsgAll').onclick=()=>openMsg(filtered().filter(r=>sev(r)>=2),F.resp&&F.resp!=='Sem responsável'?F.resp:'');
+$('btnXls').onclick=()=>xls(filaRows(filtered()),'Top arrecadação'+(F.resp||F.mc?' - '+(F.resp||F.mc):''));
+$('dClose').onclick=()=>{if(cur&&LST&&$('dBody').querySelector('.form')&&LST.back){LST.back=false;openList(LST.k)}else $('dlg').close()};
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+
+/* ---------- carga ---------- */
+if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else status();
+ACION=lsGet();
+(async()=>{
+  if(!window.claude||!window.claude.use)return;
+  try{downloads=await claude.use('downloads')}catch(e){}
+  try{user=await claude.use('user');if(user){uid=await user.id();const c=await user.can('data.write');if(c===false)canWrite=false}}catch(e){}
+  try{db=await claude.use('db')}catch(e){db=null}
+  if(!db){if(ROWS.length){status();renderCrit()}return}
+  const tm=setTimeout(()=>toast('Os registros de acionamento ainda não carregaram; podem estar desatualizados.'),10000);
+  db.collection('acion').onSnapshot(snap=>{
+    if(!snap.metadata.fromCache)clearTimeout(tm);
+    const A={};snap.docs.forEach(d=>{const v=d.data();if(v)A[d.id]=v});
+    ACION=A;dbOk=true;if(ROWS.length){status();renderCrit();render();if(cur&&$('dlg').open&&!document.activeElement?.closest?.('.form'))openDet(cur.m)}
+  },err=>{clearTimeout(tm);dbOk=false;if(ROWS.length){status();renderCrit()}});
+})();
 }

@@ -1,5 +1,8 @@
 # Cálculos do painel — Acompanhamento GC Leste (Top GC 15K)
 
+> **Histórico:** este documento descreve o painel Leste **Top GC 15K** (versões até 1.5.1). Desde a versão 2.0.0 o painel Leste é o **Acionamento GC 10K** — ver o README.
+
+
 Regras de negócio da versão **original**, exatamente como estão no código. `L123` = linha do `template.html` original.
 Itens marcados **PERGUNTA** são ambiguidades ou inconsistências encontradas no código.
 

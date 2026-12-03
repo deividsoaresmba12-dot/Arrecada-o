@@ -5,12 +5,12 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 | Endereço | Painel |
 |---|---|
 | `/` | Introdução: escolha da superintendência |
-| `/leste/` | **Leste** — matrículas Top GC 15K da Superintendência Leste |
+| `/leste/` | **Leste** — acionamento da cobrança GC 10K (Garantia de Receita) da Superintendência Leste |
 | `/top100/` | **Interior Lagos** — Top GC Interior Lagos v2.0 |
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **1.5.1** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.0.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -47,52 +47,45 @@ Na página de introdução, clique em **Baixar painel com números (HTML)**, esc
 
 É preciso internet para carregar as bibliotecas (Chart.js, SheetJS, jsPDF) e as fontes.
 
-## Estrutura esperada da pasta de dados — Leste
+## Painel Leste — Acionamento GC 10K
+
+A partir da versão 2.0.0 o painel Leste é o **painel de acionamento** da base GC 10K (Garantia de Receita). O painel anterior (Top GC 15K, até a versão 1.5.1) continua no histórico do repositório.
+
+### O que mostra
+
+- **Indicadores:** arrecadação x faturamento acumulado do ano; faturado, arrecadado, saldo de conta e vencidas em aberto do mês (cada cartão abre a lista de matrículas).
+- **Quem acionar:** uma caixa por macro cluster e responsável, com as matrículas por ação. Passe o mouse para ver o critério; clique para ver a lista. As caixinhas de seleção escolhem quais ações vão para a **Mensagem** e para o **Excel**.
+- **Mensagem de acionamento:** texto pronto para e-mail/Teams com saldo de conta e saldo vencido (estimado) de cada matrícula, e o botão **Confirmar acionamento**, que marca as matrículas como *Acionado* com a data do dia.
+- **Consolidado de acionamentos:** data do acionamento, canal, retorno, previsão de pagamento e dias sem retorno. Quando a planilha traz um pagamento na data do acionamento ou depois, o painel mostra **Pagamento identificado** e oferece registrar como *Regularizado*.
+- **Gráficos:** faturamento x arrecadação mensal (com a variação Δ) e Pareto por macro cluster.
+- **Top arrecadação:** ranking pela arrecadação acumulada do ano (Top 20, Top 50 ou todas).
+
+### Ações (nomes do painel × planilha)
+
+| Painel | Na planilha (coluna `Ação`) | Critério (média de dias entre pagamento e vencimento) |
+|---|---|---|
+| Cobrança direta | Acionamento cliente | mais de 30 dias — sem saldo vencido passa para Monitoramento |
+| Análise interna | Acionamento interno | 16 a 30 dias |
+| Inadimplência | Verificar pagamento | nenhum pagamento no histórico |
+| Monitoramento | Radar | 1 a 15 dias |
+| Adimplente | Sem Ação | em dia ou antecipado |
+
+Se a coluna `Ação` vier vazia, com erro ou com outro nome, o painel define a ação pelo `Status Arrecadação` e avisa no quadro de critérios. **Saldo vencido (estimado)** = saldo de conta − saldo parcelado − fatura com vencimento futuro (a base não traz o vencido pronto).
+
+### Planilha esperada
 
 ```
 Minha pasta/
-├── GC_top_15k__LEST.xlsx      ← base (obrigatória)
-├── ajustes.xlsx               ← ajustes manuais de prioridade (opcional)
-└── (subpastas e outros arquivos são permitidos)
+└── 26.11.25 - Base GC 10k Garantia de Receita30-11.xlsx   ← base (obrigatória)
 ```
 
-### Base (obrigatória)
+- Formato **.xlsx**. Se houver várias planilhas, o painel prefere nomes com `10k`, depois `Garantia`, `GC` e `Leste`, e em seguida a mais recente; usa a primeira que tiver a aba **`base_GC_10k`**.
+- Aba **`base_GC_10k`**: cabeçalho na linha 2, com `NUM_LIGACAO` na célula A2 e as colunas na posição da base atual (faturamento jan–dez nas colunas S–AD, arrecadação jan–dez em AF–AQ, `NFC`…`Saldo de Conta` em AS–AX, `Faturamento`/`Arrecadação` do mês, `Status Arrecadação`, `Próx. Vencimento`, `Situação Próx. Venc.`, `Ação`, `Responsavel` e `Observação` em AY–BH). O mês de referência é o último mês com valor.
+- Aba **`Arr_Vigente`** (opcional): data e valor do último pagamento de cada matrícula, usados no detalhe e no **Pagamento identificado**.
 
-- Formato **.xlsx** ou **.xls**. Arquivos temporários (`~$…`) são ignorados.
-- Se houver várias planilhas, o painel prefere nomes com `15K`, depois `GC`/`TOP`, depois `LEST`, e em seguida a mais recente.
-- O painel usa a **primeira aba** cujo cabeçalho (nas 15 primeiras linhas) tenha as colunas `Matricula` e `Saldo de Conta` — na base atual, a aba **Top GC 15K**.
-- Nomes de coluna são comparados sem acento e sem diferenciar maiúsculas.
+### Registros de acionamento
 
-**Colunas obrigatórias**
-
-| Coluna | Conteúdo |
-|---|---|
-| `Matricula` | Número com 5 ou mais dígitos (linhas sem isso são ignoradas) |
-| `CIDADE` | Município |
-| `CLASSIFICACAO` | Classificação GC |
-| Colunas de meses do faturamento | Cabeçalho com **data** (ex.: 01/01/2026), entre `Data de Vencimento` e o 1º `Total Geral` |
-| `Total Geral` (1º) | Fecha o bloco de faturamento |
-| Colunas de meses da arrecadação | Cabeçalho com **data**, entre os dois `Total Geral` |
-| `Total Geral` (2º) | Fecha o bloco de arrecadação |
-| `QTD faturas` | Quantidade de faturas |
-| `Saldo de Conta` | Saldo de conta (R$) |
-
-**Colunas opcionais** (se faltarem, o painel avisa e o campo fica vazio ou zerado):
-`Nome`, `CATEGORIA`, `SUB_CATEGORIA`, `QTD ECONOMIA`, `SIT_LIGAÇÃO`, `Carteira`, `MACROCLUSTER.CURVA CLIENTE`, `MACROCLUSTER.MACRO CLUSTER`, `NOM_BAIRRO`, `Data de Vencimento`, `NFC`, `NFA`, `PARC`, `Saldo PARC`, `Faturamento` e `Arrecadação` (do mês, depois de `Saldo de Conta`), `Dia Médio de Pagto`, `Média Dias Pagto x Vencto`, `Status Arrecadação`.
-
-> A aba **Arrecadação** (opcional, no mesmo arquivo) é usada para tirar do saldo vencido a fatura que ainda vai vencer e os pagamentos dos últimos 5 dias ainda não baixados. Colunas: `Nº Ligação`, `Mês`, `Ano`, `Valor Pago`, `Vencimento`, `Data Pagto.` e `Tipo Fatura`.
-
-> Atenção: sem `Saldo PARC`, `NFC` e `NFA` a prioridade é calculada com saldo parcelado zero e com `QTD faturas`.
-
-### Ajustes manuais (opcional)
-
-Arquivo com **"ajuste" no nome** (ex.: `ajustes.xlsx`), com uma aba que tenha estas colunas:
-
-| Matricula | Prioridade | Motivo | Data |
-|---|---|---|---|
-| número da matrícula | CRÍTICA, ALTA, MÉDIA, BAIXA ou REGULAR | texto livre | data do ajuste |
-
-A prioridade informada substitui a calculada; a lista de matrículas mostra a etiqueta "ajuste manual" e a prioridade que a regra daria. Se o arquivo tiver erro, o painel carrega a base sem ajustes e mostra o problema.
+Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado.
 
 ## Estrutura esperada da pasta de dados — Interior Lagos
 
@@ -112,18 +105,18 @@ Minha pasta/
 
 ## Regras de cálculo
 
-- Leste: [docs/CALCULOS.md](docs/CALCULOS.md). Estrutura do código: [docs/CONSTRUCAO.md](docs/CONSTRUCAO.md).
+- Leste: seção **Painel Leste — Acionamento GC 10K** acima. (`docs/CALCULOS.md` e `docs/CONSTRUCAO.md` descrevem o painel Top GC 15K, até a versão 1.5.1.)
 - Interior Lagos: [docs/CALCULOS-TOP100.md](docs/CALCULOS-TOP100.md).
 
 ## Estrutura do repositório
 
 ```
 index.html               introdução (escolha do painel)
-leste/index.html         painel Leste
+leste/index.html         painel Leste (Acionamento GC 10K)
 leste/css/style.css      estilo
-leste/js/calculos.js     cálculos (funções puras, sem interface)
-leste/js/app.js          interface, leitura da pasta, exportações
-top100/…                 painel Interior Lagos (mesma organização)
+leste/js/app.js          cálculos, interface, leitura da planilha, exportações
+top100/index.html        painel Interior Lagos
+top100/css, top100/js    estilo, cálculos (calculos.js) e interface (app.js)
 img/                     logo, ícones e fundo da introdução
 docs/                    documentação
 ```
@@ -131,5 +124,5 @@ docs/                    documentação
 ## Privacidade
 
 - Nenhum dado de clientes fica no repositório. O `.gitignore` bloqueia planilhas (`*.xlsx`, `*.xls`, `*.csv`) e pastas de dados.
-- Não usa `localStorage`/`sessionStorage`. O IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
+- Interior Lagos não usa `localStorage`/`sessionStorage`. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. O IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
 - Bibliotecas carregadas do cdnjs com versão fixa e verificação de integridade (SRI).

@@ -1,5 +1,8 @@
 # Construção do painel — Acompanhamento GC Leste (Top GC 15K)
 
+> **Histórico:** este documento descreve o painel Leste **Top GC 15K** (versões até 1.5.1). Desde a versão 2.0.0 o painel Leste é o **Acionamento GC 10K** — ver o README.
+
+
 Documento de mapeamento da versão **original** (seções 1 a 5) e da versão publicada no GitHub (seção 6) (página única publicada como artefato do Claude, com dados embutidos).
 As referências `L123` apontam para as linhas do arquivo original `template.html` (1.197 linhas), que não vai para o repositório.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 — 03/12/2026
+
+- **Painel Leste substituído** pelo painel **Acionamento GC 10K** (base "Base GC 10k Garantia de Receita", aba `base_GC_10k`). O painel Top GC 15K (até 1.5.1) fica no histórico do repositório.
+- Abre vazio: **Conectar pasta** ou **Abrir planilha**; leitura só no navegador, nenhum dado no repositório.
+- Quem acionar por macro cluster e responsável, com critério ao passar o mouse, lista ao clicar e seleção das ações para Mensagem e Excel.
+- Mensagem de acionamento com saldo vencido estimado e botão **Confirmar acionamento**; Consolidado de acionamentos com retorno, previsão de pagamento e **Pagamento identificado** pela aba `Arr_Vigente`.
+- Ações com nomes executivos: Cobrança direta, Análise interna, Inadimplência, Monitoramento e Adimplente. Cobrança direta sem saldo vencido passa para Monitoramento.
+- Top arrecadação (acumulado do ano), gráficos Faturamento x Arrecadação (Δ mensal) e Pareto por macro cluster.
+- Registros de acionamento salvos no navegador (`localStorage`). O retrato em HTML da página de introdução continua funcionando para o Leste.
+
 ## 1.5.1 — 25/11/2026
 
 - Painel Leste: "Matrículas N" no rodapé dos cartões ficou clicável e baixa em Excel a base do filtro atual (mesmo arquivo do botão "Baixar base (Excel)").
