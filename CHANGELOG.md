@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 — 03/12/2026
+
+- Painel Leste: botão **Desfazer acionamento** no detalhe da matrícula e nas listas de status (Acionado, Em negociação…) de cada caixa; pede um segundo clique para confirmar e devolve as matrículas para Pendente.
+- Painel Leste: em **Quem acionar**, os botões **Mensagem** e **Excel** passam a usar só as matrículas **pendentes** das ações marcadas (as já acionadas ficam de fora), e os status do rodapé de cada caixa (Pendente, Acionado…) abrem a lista daquelas matrículas.
+- Painel Leste: botão **Pendentes** no Consolidado de acionamentos, com as matrículas a acionar (Cobrança direta, Análise interna, Inadimplência) que ainda não foram acionadas, da ação mais grave para a mais leve; nova etiqueta **Pendentes** com a quantidade e o saldo vencido estimado.
+
 ## 2.1.0 — 03/12/2026
 
 - Painel Leste: saem os filtros **Ação** e **Acionamento**; entra o filtro de **Mês** (Ano, padrão, ou um mês). Com um mês escolhido, a barra Arrecadação x Faturamento, os cartões Faturado/Arrecadado, as listas dos cartões, o Top arrecadação e o Excel usam só aquele mês. Saldos, ações e acionamentos não mudam (posição atual da base).

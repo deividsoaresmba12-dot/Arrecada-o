@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.1.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.2.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -54,9 +54,9 @@ A partir da versão 2.0.0 o painel Leste é o **painel de acionamento** da base 
 ### O que mostra
 
 - **Indicadores:** arrecadação x faturamento acumulado do ano; faturado, arrecadado, saldo de conta e vencidas em aberto do mês (cada cartão abre a lista de matrículas).
-- **Quem acionar:** uma caixa por macro cluster e responsável, com as matrículas por ação. Passe o mouse para ver o critério; clique para ver a lista. As caixinhas de seleção escolhem quais ações vão para a **Mensagem** e para o **Excel**.
+- **Quem acionar:** uma caixa por macro cluster e responsável, com as matrículas por ação. Passe o mouse para ver o critério; clique para ver a lista. As caixinhas de seleção escolhem quais ações vão para a **Mensagem** e para o **Excel**, que levam só as matrículas **pendentes** (ainda não acionadas). Os status no rodapé da caixa abrem a lista das matrículas.
 - **Mensagem de acionamento:** texto pronto para e-mail/Teams com saldo de conta e saldo vencido (estimado) de cada matrícula, e o botão **Confirmar acionamento**, que marca as matrículas como *Acionado* com a data do dia.
-- **Consolidado de acionamentos:** data do acionamento, canal, retorno, previsão de pagamento e dias sem retorno. Quando a planilha traz um pagamento na data do acionamento ou depois, o painel mostra **Pagamento identificado** e oferece registrar como *Regularizado*.
+- **Consolidado de acionamentos:** data do acionamento, canal, retorno, previsão de pagamento e dias sem retorno. O botão **Pendentes** lista as matrículas a acionar que ainda não foram acionadas. Quando a planilha traz um pagamento na data do acionamento ou depois, o painel mostra **Pagamento identificado** e oferece registrar como *Regularizado*.
 - **Gráficos:** faturamento x arrecadação mensal (com a variação Δ) e Pareto por macro cluster.
 - **Top arrecadação:** ranking pela arrecadação acumulada do ano (Top 20, Top 50 ou todas).
 - **Filtros:** macro cluster, responsável, **mês** (ano acumulado ou um mês) e busca por matrícula ou cliente. O mês muda faturamento, arrecadação e o Top arrecadação; saldos e ações são sempre a posição atual.
@@ -85,6 +85,8 @@ Minha pasta/
 - Aba **`Arr_Vigente`** (opcional): data e valor do último pagamento de cada matrícula, usados no detalhe e no **Pagamento identificado**.
 
 ### Registros de acionamento
+
+Um acionamento registrado por engano é apagado com **Desfazer acionamento** (no detalhe da matrícula ou na lista de Acionado da caixa); a matrícula volta para Pendente.
 
 Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado.
 

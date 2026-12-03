@@ -83,8 +83,10 @@ function renderKpis(L){
 
 const SEL={};
 const selOf=k=>SEL[k]??=new Set(ACOES.filter(a=>a.sev>=2).map(a=>a.k));
-const selRows=k=>filtered().filter(r=>r.resp===k&&selOf(k).has(r.ac));
-const nSel=g=>g.rows.filter(r=>selOf(g.k).has(r.ac)).length;
+const FEITO=['Acionado','Em negociação','Regularizado'];
+const pendOK=r=>!FEITO.includes((ACION[r.m]||{}).st);
+const selRows=k=>filtered().filter(r=>r.resp===k&&selOf(k).has(r.ac)&&pendOK(r));
+const nSel=g=>g.rows.filter(r=>selOf(g.k).has(r.ac)&&pendOK(r)).length;
 /* sem saldo vencido não há cobrança direta: passa para Monitoramento */
 function ajusta(rows){rows.forEach(r=>{if(r.ac==='Cobrança direta'&&sv(r)<=0.01){r.ac='Monitoramento';r.reb=true}})}
 function groups(L){
@@ -103,8 +105,8 @@ function renderResps(L){
     return `<div class="rc"><div class="rc-h"><b>${esc(mcs)}</b><small>${esc(g.k)} · ${g.rows.length} matr.</small></div><div class="rc-b">
       ${lines||'<div class="empty" style="padding:6px">Nada a acionar neste filtro</div>'}
       <div class="rc-p"><div>A acionar: <b style="color:var(--preto)">${acc.length}</b> · saldo ${brk(sum(acc,r=>r.s))}</div>
-      ${acc.length?`<div class="trk">${trk}</div><div>${STS.filter(s=>cnt[s]).map(s=>`<span class="ac s-${s.split(' ')[0]}">${s} ${cnt[s]}</span>`).join(' &nbsp; ')}</div>`:''}</div>
-      <div class="rc-a"><button class="btn sm or" type="button" data-msg="${esc(g.k)}">Mensagem (${nSel(g)})</button><button class="btn sm ghost" type="button" data-xls="${esc(g.k)}">Excel (${nSel(g)})</button></div>
+      ${acc.length?`<div class="trk">${trk}</div><div>${STS.filter(s=>cnt[s]).map(s=>`<button type="button" class="stb ac s-${s.split(' ')[0]}" data-sresp="${esc(g.k)}" data-st="${s}" title="Ver as matrículas ${s.toLowerCase()}">${s} ${cnt[s]}</button>`).join(' ')}</div>`:''}</div>
+      <div class="rc-a"><button class="btn sm or" type="button" data-msg="${esc(g.k)}" title="Só as matrículas pendentes das ações marcadas">Mensagem (${nSel(g)})</button><button class="btn sm ghost" type="button" data-xls="${esc(g.k)}" title="Só as matrículas pendentes das ações marcadas">Excel (${nSel(g)})</button><span class="rc-n">${nSel(g)?'só pendentes':'nada pendente'}</span></div>
     </div></div>`}).join(''):'<div class="empty">Nenhuma matrícula no filtro.</div>';
 }
 
@@ -237,10 +239,11 @@ function openDet(m){
     <label>Previsão de pagamento<input type="date" id="aPv" value="${esc(x.prev||'')}"></label>
    </div>
    <label class="fl">Retorno do acionamento<textarea id="aRet" placeholder="O que responderam: promessa de pagamento, contestação, pedido de parcelamento…">${esc(x.ret||'')}</textarea></label>
-   <div class="row"><button class="btn" id="aSave" type="button" ${canWrite?'':'disabled'}>Salvar registro</button><span id="aMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div>
+   <div class="row"><button class="btn" id="aSave" type="button" ${canWrite?'':'disabled'}>Salvar registro</button>${ACION[r.m]&&canWrite?'<button class="btn ghost bdes" id="aDes" type="button">Desfazer acionamento</button>':''}<span id="aMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div>
    ${hist.length?`<div class="l" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Histórico</div><ol class="hist" reversed>${hist.map(h=>`<li><b>${esc(h.st||'—')}</b> · ${new Date(h.at).toLocaleString('pt-BR')} · ${esc(names[h.by]||'')}${h.da?' · acionado '+dbr(h.da):''}${h.obs?' — '+esc(h.obs):''}${h.ret?' · <b>Retorno'+(h.dr?' '+dbr(h.dr):'')+':</b> '+esc(h.ret):''}</li>`).join('')}</ol>`:''}</div>`;
   if(!dlg.open)dlg.showModal();
   $('aSave').onclick=save;
+  if($('aDes'))$('aDes').onclick=e=>duploClique(e.currentTarget,'Confirmar: apagar o registro?',async()=>{await desfazer([r.m]);openDet(r.m)});
   $('aSt').onchange=e=>{if(['Acionado','Em negociação'].includes(e.target.value)&&!$('aDa').value)$('aDa').value=hoje()};
   $('aRet').oninput=()=>{if($('aRet').value.trim()&&!$('aDr').value)$('aDr').value=hoje()};
   resolveNames(hist.map(h=>h.by));
@@ -286,11 +289,12 @@ function openList(k){
   $('dBody').innerHTML=`<div class="dstats" id="lStats"></div>
    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="lQ" placeholder="Buscar matrícula ou cliente nesta lista" autocomplete="off" style="flex:1 1 240px">
    ${chips.length?`<div class="seg" id="lSeg">${chips.map(s=>`<button type="button" data-s="${s}" class="${s?'':'on'}">${s||'Todos'}</button>`).join('')}</div>`:''}
-   <button class="btn sm ghost" id="lXls" type="button">Baixar em Excel</button></div>
+   <button class="btn sm ghost" id="lXls" type="button">Baixar em Excel</button>${c.desf&&canWrite?'<button class="btn sm ghost bdes" id="lDes" type="button">Desfazer acionamento destas</button>':''}</div>
    <div class="panel" style="padding:0"><div class="tw" style="max-height:56vh;overflow:auto"><table id="lTab"></table></div></div>`;
   $('lQ').oninput=e=>{LST.q=e.target.value.toLowerCase();drawList()};
   if($('lSeg'))$('lSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;LST.st=b.dataset.s;setSeg('lSeg','s',LST.st);drawList()};
   $('lXls').onclick=()=>xls(listRows(),c.t);
+  if($('lDes'))$('lDes').onclick=e=>{const R=listRows().filter(r=>ACION[r.m]);if(!R.length){toast('Nenhum registro para desfazer nesta lista.');return}duploClique(e.currentTarget,`Confirmar: apagar ${R.length} registros?`,async()=>{await desfazer(R.map(r=>r.m));openList(c)})};
   $('lTab').onclick=e=>{const tr=e.target.closest('tr.rk');if(tr){LST.back=true;openDet(tr.dataset.m)}};
   $('lTab').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();LST.back=true;openDet(tr.dataset.m)}};
   drawList();if(!dlg.open)dlg.showModal();
@@ -305,6 +309,13 @@ function drawList(){
    `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(fm)}</td><td class="n">${brl(am)}</td><td class="n">${brl(fm-am)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
 
+/* ---------- desfazer acionamento: apaga o registro, a matrícula volta a Pendente ---------- */
+function duploClique(b,txt,fn){if(b.dataset.arm){fn();return}b.dataset.arm='1';const o=b.textContent;b.textContent=txt;b.classList.add('arm');setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=o;b.classList.remove('arm')}},4000)}
+async function desfazer(ms){
+  let ok=0,fail=0;
+  for(const m of ms){try{if(dbOk)await db.collection('acion').doc(String(m)).delete();delete ACION[m];ok++}catch(e){fail++;if(e&&e.code==='invalid_argument'){canWrite=false;break}}}
+  if(!dbOk)lsSet();render();toast(fail?`${ok} desfeitos, ${fail} não foram apagados.`:`${ok} ${ok===1?'acionamento desfeito':'acionamentos desfeitos'}: ${ok===1?'a matrícula voltou':'as matrículas voltaram'} para Pendente.`);
+}
 /* ---------- consolidado de acionamentos ---------- */
 let vCons='atual',fCons='';
 const diasDe=d=>d?Math.floor((Date.parse(hoje())-Date.parse(d))/864e5):null;
@@ -324,7 +335,9 @@ async function regAuto(){
     try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;break}}}
   if(!dbOk)lsSet();b.disabled=false;toast(`${ok} matrículas registradas como Regularizado`);render();
 }
+const pendentes=L=>L.filter(r=>sev(r)>=2&&stOf(r)==='Pendente'&&!(ACION[r.m]&&ACION[r.m].da)).sort((a,b)=>sev(b)-sev(a)||sv(b)-sv(a)||b.s-a.s);
 function consItems(L){
+  if(fCons==='pend')return pendentes(L).map(r=>({r,g:{st:'Pendente',pend:true}}));
   const byM=Object.fromEntries(L.map(r=>[r.m,r]));const out=[];
   Object.values(ACION).forEach(x=>{const r=byM[x.m];if(!r)return;
     const regs=vCons==='atual'?[x]:(x.h&&x.h.length?x.h:[x]);
@@ -338,7 +351,9 @@ function renderCons(){
   const auto=all.filter(x=>x.auto);
   const com=all.filter(x=>x.ret),sem=all.filter(x=>!x.ret),velho=sem.filter(x=>diasDe(x.da)>5),prev=all.filter(x=>x.prev&&x.st!=='Regularizado');
   const sal=xs=>sum(xs.map(x=>L.find(r=>r.m==x.m)).filter(Boolean),r=>r.s);
+  const pend=pendentes(L);
   $('consStats').innerHTML=`<div class="cs"><span>Acionadas</span><b>${all.length}</b></div>
+   <div class="cs"><span>Pendentes</span><b style="color:var(--laranja-texto)">${pend.length}</b><small>${brk(sum(pend,sv))} vencido</small></div>
    <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
    <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
    <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
@@ -346,12 +361,12 @@ function renderCons(){
    <div class="cs"><span>Prev. pagamento</span><b>${prev.length}</b><small>${brk(sal(prev))}</small></div>`;
   $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
   const I=consItems(L);
-  $('lblCons').textContent=`${I.length} ${vCons==='atual'?'matrículas':'registros'} · ordenado pela data do acionamento`;
-  if(!I.length){$('tCons').innerHTML=`<tbody><tr><td class="empty">${all.length?'Nenhum registro nesta visão.':'Nenhum acionamento registrado ainda. Use Mensagem → Confirmar acionamento numa caixa de Quem acionar, ou clique numa matrícula e registre o acionamento.'}</td></tr></tbody>`;return}
+  $('lblCons').textContent=fCons==='pend'?`${I.length} matrículas a acionar ainda sem acionamento · da ação mais grave para a mais leve`:`${I.length} ${vCons==='atual'?'matrículas':'registros'} · ordenado pela data do acionamento`;
+  if(!I.length){$('tCons').innerHTML=`<tbody><tr><td class="empty">${fCons==='pend'?'Nenhuma matrícula pendente: todas as matrículas a acionar já foram acionadas.':all.length?'Nenhum registro nesta visão.':'Nenhum acionamento registrado ainda. Use Mensagem → Confirmar acionamento numa caixa de Quem acionar, ou clique numa matrícula e registre o acionamento.'}</td></tr></tbody>`;return}
   $('tCons').innerHTML=`<thead><tr><th>Data acion.</th><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Canal · acionado</th><th>O que foi feito</th><th>Status</th><th>Data retorno</th><th>Retorno do acionamento</th><th>Prev. pagto</th><th class="n">Dias s/ retorno</th><th class="n">Saldo</th><th>Registrado por</th></tr></thead><tbody>`+
    I.map(({r,g})=>{const st=g.st||'',dd=!g.ret&&g.da?diasDe(g.da):null;
-    return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(g.da)}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td>${esc([g.canal,g.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(g.obs)}">${esc(g.obs||'—')}</td>
-    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${esc(st)}</span>`:'—'}</td><td>${dbr(g.dr)}</td><td class="ob" title="${esc(g.ret)}" style="${g.auto?'color:#1f8a70;font-weight:600':g.ret?'color:var(--preto)':''}">${g.ret?esc(g.ret)+(g.auto?' <span class="tagb">base</span>':''):'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td><td>${dbr(g.prev)}</td>
+    return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(g.da)}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td>${esc([g.canal,g.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(g.obs)}">${g.pend?`<span class="pill p${sev(r)}">${esc(r.ac)}</span>`:esc(g.obs||'—')}</td>
+    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${esc(st)}</span>`:'—'}</td><td>${dbr(g.dr)}</td><td class="ob" title="${esc(g.ret)}" style="${g.auto?'color:#1f8a70;font-weight:600':g.ret?'color:var(--preto)':''}">${g.ret?esc(g.ret)+(g.auto?' <span class="tagb">base</span>':''):g.pend?'<span style="color:var(--a4);font-weight:600">Não acionado</span>':'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td><td>${dbr(g.prev)}</td>
     <td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd==null?'—':dd}</td><td class="n">${brl(r.s)}</td><td>${esc(names[g.by]||'—')}${g.at?` <small style="color:var(--muted)">${new Date(g.at).toLocaleDateString('pt-BR')}</small>`:''}</td></tr>`}).join('')+'</tbody>';
   resolveNames(I.map(i=>i.g.by));
 }
@@ -518,9 +533,10 @@ $('segFila').onclick=e=>{const b=e.target.closest('button');if(!b)return;vFila=+
 document.querySelectorAll('#segMat button').forEach(b=>b.addEventListener('click',()=>{mMat=b.dataset.m;setSeg('segMat','m',mMat);try{renderCharts(filtered())}catch(err){console.error(err);toast('Não consegui redesenhar o gráfico.')}}));
 $('tFila').onclick=e=>{const h=e.target.closest('th[data-sort]');if(h){sortK=h.dataset.sort;renderFila(filtered());return}const tr=e.target.closest('tr.rk');if(tr){if(LST)LST.back=false;openDet(tr.dataset.m)}};
 $('tFila').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDet(tr.dataset.m)}};
-$('resps').onclick=e=>{const l=e.target.closest('.rc-l');if(l){hideTip();const rp=l.dataset.resp,ak=l.dataset.ac,a=ACOES.find(x=>x.k===ak);const ttl=l.closest('.rc').querySelector('.rc-h b').textContent;openList({t:ak+' · '+ttl,sub:rp+' · '+CRIT[ak],f:r=>r.resp===rp&&r.ac===ak,o:(x,y)=>y.s-x.s,lvl:COR[a?a.sev:0],chips:a&&a.sev>=2});return}
-  const m=e.target.closest('[data-msg]');if(m){const k=m.dataset.msg,R=selRows(k);if(!R.length){toast('Marque ao menos uma ação com matrículas.');return}openMsg(R,k==='Sem responsável'?'':k);return}
-  const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Marque ao menos uma ação com matrículas.');return}xls(R,k+' - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
+$('resps').onclick=e=>{const sb=e.target.closest('.stb');if(sb){const rp=sb.dataset.sresp,st=sb.dataset.st,ttl=sb.closest('.rc').querySelector('.rc-h b').textContent;openList({t:st+' · '+ttl,sub:rp+' · matrículas a acionar com status '+st.toLowerCase(),f:r=>r.resp===rp&&sev(r)>=2&&stOf(r)===st,o:(a,b)=>sev(b)-sev(a)||sv(b)-sv(a)||b.s-a.s,lvl:STCOR[st]||'#2A60B8',chips:true,desf:st!=='Pendente'});return}
+  const l=e.target.closest('.rc-l');if(l){hideTip();const rp=l.dataset.resp,ak=l.dataset.ac,a=ACOES.find(x=>x.k===ak);const ttl=l.closest('.rc').querySelector('.rc-h b').textContent;openList({t:ak+' · '+ttl,sub:rp+' · '+CRIT[ak],f:r=>r.resp===rp&&r.ac===ak,o:(x,y)=>y.s-x.s,lvl:COR[a?a.sev:0],chips:a&&a.sev>=2});return}
+  const m=e.target.closest('[data-msg]');if(m){const k=m.dataset.msg,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}openMsg(R,k==='Sem responsável'?'':k);return}
+  const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}xls(R,k+' - pendentes - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
 $('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
 $('kpis').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
