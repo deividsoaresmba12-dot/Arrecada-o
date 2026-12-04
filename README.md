@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.4.2** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.4.3** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -35,6 +35,7 @@ Na página de introdução, clique em **Baixar painel com números (HTML)**, esc
 
 - O arquivo **contém dados de clientes**: compartilhe só internamente e **nunca** suba esse arquivo para o GitHub (o `.gitignore` já bloqueia).
 - É um retrato do momento: para números novos, gere outro arquivo.
+- No Leste, o arquivo leva também os **registros de acionamento** salvos no navegador em que ele foi gerado. Gere o arquivo no mesmo navegador em que você registra os acionamentos.
 - Precisa de internet para carregar gráficos e fontes.
 
 ## Navegadores compatíveis

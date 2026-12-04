@@ -30,7 +30,7 @@ const sev=r=>SEV[r.ac]??0;
 const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)};
 
 let PUB=[],ROWS=[],META={...META_PUB},LOCAL=false,RETRATO=null;
-let ACION={};            // matrícula -> {st,obs,by,at,h:[]}
+let ACION={},LSKEY='acionGC10k';            // matrícula -> {st,obs,by,at,h:[]}
 let db=null,user=null,uid=null,canWrite=true,downloads=null,dbOk=false;
 let names={};
 const F={mc:'',resp:'',ac:'',st:'',q:''};
@@ -49,8 +49,9 @@ const sv=r=>{if(r.vd!=null)return r.vd;const rest=Math.max(0,(r.s||0)-(r.sp||0))
 
 /* ---------- acionamento: estado ---------- */
 const stOf=r=>{const x=ACION[r.m];if(x&&x.st)return x.st;return sev(r)>=2?'Pendente':''};
-function lsGet(){try{return JSON.parse(localStorage.getItem('acionGC10k')||'{}')}catch(e){return{}}}
-function lsSet(){try{localStorage.setItem('acionGC10k',JSON.stringify(ACION))}catch(e){}}
+function lsGet(){try{return JSON.parse(localStorage.getItem(LSKEY)||'{}')}catch(e){return{}}}
+function lsHas(){try{return localStorage.getItem(LSKEY)!=null}catch(e){return false}}
+function lsSet(){try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}}
 
 /* ---------- filtros ---------- */
 function filtered(){const q=F.q.trim().toLowerCase();return ROWS.filter(r=>(!F.mc||r.mc===F.mc)&&(!F.resp||r.resp===F.resp)&&(!F.ac||r.ac===F.ac)&&(!F.st||(F.st==='—'?!stOf(r):stOf(r)===F.st))&&(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q)))}
@@ -554,7 +555,7 @@ async function gerarRetratoHTML(){
   let html=await txt('index.html');const css=await txt('css/style.css'),app=await txt('js/app.js');
   const img=async f=>paraDataURL(base+'../img/'+f);
   const agora=new Date().toLocaleString('pt-BR');
-  const dados={rows:ROWS,meta:{...META,retrato:agora}};
+  const dados={rows:ROWS,meta:{...META,retrato:agora},acion:ACION};
   const js=x=>x.replace(/<\/script/gi,'<\\/script');
   const troca=(a,b)=>{if(!html.includes(a))throw new Error('Estrutura da página não reconhecida.');html=html.split(a).join(b)};
   troca('<link rel="stylesheet" href="css/style.css">','<style>\n'+css+'\n</style>');
@@ -568,7 +569,7 @@ window.gerarRetratoHTML=gerarRetratoHTML;
 
 function status(){
   if(!ROWS.length){$('srcStatus').innerHTML='<span class="dot warn"></span><b>Nenhuma base carregada.</b> Conecte a pasta ou abra a planilha.';return}
-  $('srcStatus').innerHTML=RETRATO?`<span class="dot ok"></span><b>Retrato de ${esc(RETRATO)}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · os números não se atualizam · <b>contém dados de clientes</b>`
+  $('srcStatus').innerHTML=RETRATO?`<span class="dot ok"></span><b>Retrato de ${esc(RETRATO)}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · ${Object.keys(ACION).length} acionamentos registrados · os números não se atualizam · <b>contém dados de clientes</b>`
    :`<span class="dot ok"></span><b>${esc(META.origem||'Planilha')}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · saldo do ${esc(META.saldo)} · acionamentos salvos neste navegador`;
 }
 function afterLoad(){
@@ -616,8 +617,8 @@ $('dClose').onclick=()=>{if(cur&&LST&&$('dBody').querySelector('.form')&&LST.bac
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 
 /* ---------- carga ---------- */
-if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else status();
-ACION=lsGet();
+/* retrato: os acionamentos vêm embutidos no arquivo; o que for registrado depois fica só neste navegador, separado do painel online */
+if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;LSKEY='acionGC10k_retrato_'+(D.meta.retrato||'');ACION=lsHas()?lsGet():(D.acion||{});ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else{ACION=lsGet();status()}
 (async()=>{
   if(!window.claude||!window.claude.use)return;
   try{downloads=await claude.use('downloads')}catch(e){}
