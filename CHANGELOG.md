@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.0 — 04/12/2026
+
+- Painel Leste: mensagem própria para **órgãos públicos** (caixa com 70% ou mais de matrículas do macro cluster Público ou de categoria pública): pede a etapa do processo de pagamento (empenho, liquidação, ordem bancária), a previsão de pagamento, pendências que travam o pagamento e o contato do financeiro ou do gestor do contrato.
+
 ## 2.3.0 — 04/12/2026
 
 - Painel Leste: o **Excel** das caixas de Quem acionar e das listas sai num layout fixo de 17 colunas — Matrícula, Cliente, Macro cluster, Responsável, Ação, Status arrecadação, Próx. vencimento, Situação próx. venc., Faturado mês, Arrecadado mês, Saldo de conta, Saldo vencido, Data do acionamento, O que foi feito, Data do retorno, Retorno do acionamento e Previsão de pagamento —, com datas como data do Excel, valores com 2 casas e filtro no cabeçalho.

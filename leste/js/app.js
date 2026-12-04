@@ -391,9 +391,12 @@ const MC_CAMPO=/massivo|social|sem macro/i;
 const ehCampo=rs=>rs.length>0&&rs.every(r=>MC_CAMPO.test(r.mc));
 /* Projuris: clientes em processo judicial */
 const ehJud=rs=>rs.length>0&&rs.every(r=>/projuris/i.test(r.mc));
+/* órgãos públicos: a maior parte da caixa é do macro cluster Público ou de categoria pública */
+const ehPubR=r=>/p[uú]blic/i.test(r.mc)||/^pub/i.test(r.sub||'')||/^publica$/i.test(r.cat||'');
+const ehPub=rs=>rs.length>0&&rs.filter(ehPubR).length>=rs.length*.7;
 function msgFor(rs,titulo){
   const acc=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
-  const mi=+META.ref.slice(5,7)-1,ref=`${MESES_L[mi]}/${META.ref.slice(0,4)}`,campo=ehCampo(acc),jud=!campo&&ehJud(acc);
+  const mi=+META.ref.slice(5,7)-1,ref=`${MESES_L[mi]}/${META.ref.slice(0,4)}`,campo=ehCampo(acc),jud=!campo&&ehJud(acc),pub=!campo&&!jud&&ehPub(acc);
   const mcs=[...new Set(acc.map(r=>r.mc))];
   let t=`Olá${titulo?', '+titulo:''}!\n\n`;
   if(campo){
@@ -402,13 +405,17 @@ function msgFor(rs,titulo){
   }else if(jud){
     t+=`Segue a relação de matrículas da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, saldo de ${META.saldo}, de clientes que constam em processo judicial (Projuris).\n`;
     t+=`Preciso da atualização da situação de cada processo e da confirmação de onde já é possível seguir com a cobrança dos valores vencidos.\n`;
+  }else if(pub){
+    t+=`Segue a relação de matrículas de órgãos públicos da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, com posição de saldo em ${META.saldo}.\n`;
+    t+=`O objetivo é entender em que etapa está o processo de pagamento de cada órgão e qual a previsão de quitação dos valores em aberto.\n`;
   }else t+=`Segue a fila de acionamento da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, saldo de ${META.saldo}.\n`;
   if(mcs.length)t+=`Macro cluster: ${mcs.join(', ')}.\n`;
   t+=`\n${acc.length} matrículas · saldo de conta ${brl(sum(acc,r=>r.s))} · saldo vencido ${brl(sum(acc,sv))}\n`;
   ACOES.forEach(a=>{const R=acc.filter(r=>r.ac===a.k);if(!R.length)return;
     t+=`\n▸ ${a.k.toUpperCase()} (${R.length})\n`;
     R.forEach((r,i)=>{
-      if(jud)t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ligação ${String(r.sit||'').replace(/^[A-Z]-/,'').toLowerCase()||'—'} – ${r.st}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
+      if(pub)t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))})${r.pv?' – próx. venc. '+dbr(r.pv):''}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''} – ${r.st}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
+      else if(jud)t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ligação ${String(r.sit||'').replace(/^[A-Z]-/,'').toLowerCase()||'—'} – ${r.st}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
       else if(campo)t+=`${i+1}) ${r.m} – ${r.n} – ${[r.b,r.c].filter(Boolean).join(', ')} – ligação ${String(r.sit||'').replace(/^[A-Z]-/,'').toLowerCase()||'—'} – ${r.sub||r.cat} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
       else t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${r.pv?' – próx. venc. '+dbr(r.pv):''}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`})});
   if(!acc.length)t+='\nNenhuma matrícula a acionar neste recorte.\n';
@@ -420,6 +427,13 @@ function msgFor(rs,titulo){
     t+=`• sinais de ligação irregular, by-pass ou religação sem autorização (principalmente nas ligações cortadas ou inativas);\n`;
     t+=`• os dados do responsável pelo imóvel, para atualização cadastral.\n`;
     t+=`\nPor favor, me retorne com o resultado de cada matrícula: o que foi constatado, fotos quando houver e a providência sugerida (cobrança, regularização, notificação ou atualização de cadastro).\n\nObrigado!`;
+  }else if(pub){
+    t+=`\nPara cada órgão, peço, por favor, o retorno com:\n`;
+    t+=`• a etapa do processo de pagamento (empenho, liquidação ou ordem bancária já emitida);\n`;
+    t+=`• a previsão de pagamento das faturas em aberto;\n`;
+    t+=`• se há alguma pendência que esteja travando o pagamento (fatura ou segunda via não recebida, atesto do fiscal do contrato, certidão, divergência de valor ou de cadastro);\n`;
+    t+=`• o contato do setor financeiro ou do gestor do contrato responsável, para acompanharmos diretamente.\n`;
+    t+=`\nSe algum órgão precisar de segunda via, relação de débitos ou proposta de parcelamento, me avise que providenciamos.\n\nObrigado!`;
   }else if(jud){
     t+=`\nPara cada matrícula, peço, por favor, retorno com:\n`;
     t+=`• número e fase atual do processo;\n`;
@@ -447,7 +461,7 @@ function openMsg(rs,titulo){
 }
 async function confirmar(rs,titulo,canal){
   const b=$('mConf'),msg=$('mConfMsg');b.disabled=true;const da=hoje(),at=Date.now();let ok=0,fail=0;
-  const obs=ehCampo(rs)?`Enviada para ação de campo com a fiscalização (${rs.length} matrículas)`:ehJud(rs)?`Enviada consulta da situação judicial e liberação de cobrança (${rs.length} matrículas)`:`Enviada mensagem de acionamento (${rs.length} matrículas)`;
+  const obs=ehCampo(rs)?`Enviada para ação de campo com a fiscalização (${rs.length} matrículas)`:ehJud(rs)?`Enviada consulta da situação judicial e liberação de cobrança (${rs.length} matrículas)`:ehPub(rs)?`Enviada consulta do processo de pagamento dos órgãos públicos (${rs.length} matrículas)`:`Enviada mensagem de acionamento (${rs.length} matrículas)`;
   for(const r of rs){
     const old=ACION[r.m]||{};
     const v={st:'Acionado',da,canal,qm:titulo||r.resp,obs,dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
