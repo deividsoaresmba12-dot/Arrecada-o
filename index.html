@@ -213,7 +213,7 @@ a.porta h3{font-family:'Montserrat','IBM Plex Sans','Segoe UI',Arial,sans-serif;
     <div class="dh-acoes"><button value="fechar" class="dh-fechar">Fechar</button></div>
   </form>
   <input type="file" id="dhDir" webkitdirectory multiple hidden>
-  <input type="file" id="dhFiles" accept=".xlsx,.xls" multiple hidden>
+  <input type="file" id="dhFiles" accept=".xlsx,.xlsm,.xls" multiple hidden>
 </dialog>
 
 </div>
@@ -252,7 +252,7 @@ a.porta h3{font-family:'Montserrat','IBM Plex Sans','Segoe UI',Arial,sans-serif;
     var t=setTimeout(function(){rej(new Error('O painel demorou para carregar. Verifique a internet e tente de novo.'));},30000);
     f.onload=function(){var w=f.contentWindow, n=0;(function esp(){if(w.carregarArquivos&&w.gerarRetratoHTML&&w.XLSX){clearTimeout(t);res(f);}else if(++n>200){clearTimeout(t);rej(new Error('As bibliotecas do painel não carregaram. Verifique a internet.'));}else setTimeout(esp,100);})();};
     document.body.appendChild(f);});}
-  async function* walk(dir,depth,path){for await (const [name,h] of dir.entries()){if(name.charAt(0)==='.')continue;if(h.kind==='directory'){if(depth<6) yield* walk(h,depth+1,path+name+'/');}else if(/\.(xlsx|xls)$/i.test(name)&&name.indexOf('~$')!==0) yield {name:name,path:path+name,get:function(){return h.getFile();}};}}
+  async function* walk(dir,depth,path){for await (const [name,h] of dir.entries()){if(name.charAt(0)==='.')continue;if(h.kind==='directory'){if(depth<6) yield* walk(h,depth+1,path+name+'/');}else if(/\.(xlsx|xlsm|xls)$/i.test(name)&&name.indexOf('~$')!==0) yield {name:name,path:path+name,get:function(){return h.getFile();}};}}
   async function gerar(cands,origem){
     var f=null;
     try{
@@ -277,7 +277,7 @@ a.porta h3{font-family:'Montserrat','IBM Plex Sans','Segoe UI',Arial,sans-serif;
   });});
   document.getElementById('dhDir').addEventListener('change',function(e){var all=[].slice.call(e.target.files); if(!all.length)return; travar(true);
     var raiz=(all[0].webkitRelativePath||'').split('/')[0]||'pasta';
-    var fl=all.filter(function(f){return /\.(xlsx|xls)$/i.test(f.name)&&f.name.indexOf('~$')!==0;}).map(function(f){return {name:f.name,path:f.webkitRelativePath||f.name,get:async function(){return f;}};});
+    var fl=all.filter(function(f){return /\.(xlsx|xlsm|xls)$/i.test(f.name)&&f.name.indexOf('~$')!==0;}).map(function(f){return {name:f.name,path:f.webkitRelativePath||f.name,get:async function(){return f;}};});
     e.target.value=''; gerar(fl,{rotulo:'Pasta '+raiz,nome:raiz});});
   document.getElementById('dhFiles').addEventListener('change',function(e){var all=[].slice.call(e.target.files); if(!all.length)return; travar(true);
     var fl=all.map(function(f){return {name:f.name,path:f.name,get:async function(){return f;}};});
