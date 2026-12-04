@@ -90,8 +90,8 @@ const pendOK=r=>!FEITO.includes((ACION[r.m]||{}).st);
 const selRows=k=>filtered().filter(r=>r.resp===k&&selOf(k).has(r.ac)&&pendOK(r));
 const nSel=g=>g.rows.filter(r=>selOf(g.k).has(r.ac)&&pendOK(r)).length;
 /* sem saldo vencido não há cobrança direta: passa para Monitoramento */
-/* responsável padrão para quem não tem responsável na planilha (vazio = mantém 'Sem responsável') */
-const RESP_PADRAO='';
+/* quem não tem responsável na planilha (Massivo, Social, sem macro cluster) fica com a Camila */
+const RESP_PADRAO='Camila';
 function ajusta(rows){rows.forEach(r=>{if(r.ac==='Cobrança direta'&&sv(r)<=0.01){r.ac='Monitoramento';r.reb=true}if(r.resp==='Sem responsável'&&RESP_PADRAO){r.resp=RESP_PADRAO;r.respPad=true}})}
 function groups(L){
   const g={};L.forEach(r=>{(g[r.resp]??=[]).push(r)});
@@ -201,7 +201,7 @@ function renderCrit(){
   <div><h3>Responsável pelo macro cluster</h3><table><tbody>${respTab()}</tbody></table><p style="margin:6px 0 0">Conforme a coluna Responsavel da planilha${RESP_PADRAO?'; quem vem sem responsável fica com '+esc(RESP_PADRAO)+' (definido no painel)':''}.</p></div>
   <div><h3>Leia antes de acionar</h3><ul>
    ${sem.length?`<li><b>${sem.length} matrículas sem responsável</b> (${esc(semMc)}): a regra da planilha não cobre esses macro clusters. Defina quem aciona.</li>`:''}
-   ${ROWS.some(r=>r.respPad)?`<li><b>${ROWS.filter(r=>r.respPad).length} matrículas sem responsável na planilha</b> (${esc([...new Set(ROWS.filter(r=>r.respPad).map(r=>r.mc))].join(', '))}) foram atribuídas a <b>${esc(RESP_PADRAO)}</b> no painel.</li>`:''}
+   ${ROWS.some(r=>r.respPad)?`<li><b>${ROWS.filter(r=>r.respPad).length} matrículas sem responsável na planilha</b> (${esc([...new Set(ROWS.filter(r=>r.respPad).map(r=>r.mc))].join(', '))}) foram atribuídas à <b>Camila</b> no painel.</li>`:''}
    <li>O <b>status do acionamento</b> é registrado aqui no painel ${dbOk?'e fica <b>compartilhado</b> com quem abre o painel':'<b>só neste navegador</b> (armazenamento compartilhado indisponível agora)'}; ele não volta para a planilha.</li>
    <li>Mês ${esc(META.ref.slice(5,7))}/${esc(META.ref.slice(0,4))} ainda em aberto: faturamento e arrecadação do mês são parciais. Saldo de conta de ${esc(META.saldo)}.</li>
    ${ROWS.some(r=>r.reb)?`<li><b>${ROWS.filter(r=>r.reb).length} matrículas saíram de Cobrança direta para Monitoramento</b> por não terem saldo vencido. Sem valor vencido, não há o que cobrar agora; elas seguem acompanhadas.</li>`:''}

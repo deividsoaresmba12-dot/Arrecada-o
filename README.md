@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.4.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.4.1** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -72,6 +72,8 @@ A partir da versão 2.0.0 o painel Leste é o **painel de acionamento** da base 
 | Adimplente | Sem Ação | em dia ou antecipado |
 
 Se a coluna `Ação` vier vazia, com erro ou com outro nome, o painel define a ação pelo `Status Arrecadação` e avisa no quadro de critérios. **Saldo vencido** vem da aba **`Saldo_Vencido`** (colunas `NUM_LIGACAO` e `Saldo_total`); sem essa aba, o painel estima: saldo de conta − saldo parcelado − fatura com vencimento futuro.
+
+Responsáveis: os da coluna `Responsavel` da planilha; matrículas que vêm sem responsável ficam com **Camila** (definido no painel).
 
 ### Planilha esperada
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.1 — 04/12/2026
+
+- Painel Leste: matrículas sem responsável na planilha (Massivo, Social e sem macro cluster) passam a ficar com **Camila** também no GitHub, como no painel do Claude.
+
 ## 2.4.0 — 04/12/2026
 
 - Painel Leste: mensagem própria para **órgãos públicos** (caixa com 70% ou mais de matrículas do macro cluster Público ou de categoria pública): pede a etapa do processo de pagamento (empenho, liquidação, ordem bancária), a previsão de pagamento, pendências que travam o pagamento e o contato do financeiro ou do gestor do contrato.
