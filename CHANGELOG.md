@@ -1,10 +1,22 @@
 # Changelog
 
+## 2.3.0 — 04/12/2026
+
+- Painel Leste: o **Excel** das caixas de Quem acionar e das listas sai num layout fixo de 17 colunas — Matrícula, Cliente, Macro cluster, Responsável, Ação, Status arrecadação, Próx. vencimento, Situação próx. venc., Faturado mês, Arrecadado mês, Saldo de conta, Saldo vencido, Data do acionamento, O que foi feito, Data do retorno, Retorno do acionamento e Previsão de pagamento —, com datas como data do Excel, valores com 2 casas e filtro no cabeçalho.
+- Painel Leste: a etiqueta **Pendentes** do Consolidado mostra só a quantidade, sem valor.
+- Painel Leste: o **saldo vencido** passa a vir da aba `Saldo_Vencido` da planilha (a estimativa só é usada sem essa aba); o cartão Vencidas em aberto mostra o saldo vencido.
+- Painel Leste: a ação de nível 2 passa a se chamar **Oportunidade de incremento**, como na planilha (antes Inadimplência).
+- Painel Leste: a tabela de responsáveis por macro cluster e a ordem das caixas vêm da coluna Responsavel da planilha.
+- Painel Leste: o mês de referência segue o último mês com valor na planilha (inclui dezembro quando houver).
+- Painel Leste: mensagem própria para o **Projuris** (clientes em processo judicial): pede número e fase do processo, se há decisão que impeça cobrança ou corte, se a dívida do processo inclui as faturas vencidas e a liberação para a ação de cobrança.
+- Painel Leste: mensagem própria para a **ação de campo com a fiscalização** quando a caixa é de Massivo, Social ou sem macro cluster — endereço, situação da ligação e categoria de cada matrícula, roteiro do que verificar na vistoria e pedido de retorno com constatação e providência.
+- Painel Leste: sai o botão geral **Mensagem de acionamento** do topo; a mensagem é gerada pelo botão **Mensagem** de cada caixa de Quem acionar.
+
 ## 2.2.0 — 03/12/2026
 
 - Painel Leste: botão **Desfazer acionamento** no detalhe da matrícula e nas listas de status (Acionado, Em negociação…) de cada caixa; pede um segundo clique para confirmar e devolve as matrículas para Pendente.
 - Painel Leste: em **Quem acionar**, os botões **Mensagem** e **Excel** passam a usar só as matrículas **pendentes** das ações marcadas (as já acionadas ficam de fora), e os status do rodapé de cada caixa (Pendente, Acionado…) abrem a lista daquelas matrículas.
-- Painel Leste: botão **Pendentes** no Consolidado de acionamentos, com as matrículas a acionar (Cobrança direta, Análise interna, Inadimplência) que ainda não foram acionadas, da ação mais grave para a mais leve; nova etiqueta **Pendentes** com a quantidade e o saldo vencido estimado.
+- Painel Leste: botão **Pendentes** no Consolidado de acionamentos, com as matrículas a acionar (Cobrança direta, Análise interna, Oportunidade de incremento) que ainda não foram acionadas, da ação mais grave para a mais leve; nova etiqueta **Pendentes** com a quantidade.
 
 ## 2.1.0 — 03/12/2026
 
@@ -16,7 +28,7 @@
 - Abre vazio: **Conectar pasta** ou **Abrir planilha**; leitura só no navegador, nenhum dado no repositório.
 - Quem acionar por macro cluster e responsável, com critério ao passar o mouse, lista ao clicar e seleção das ações para Mensagem e Excel.
 - Mensagem de acionamento com saldo vencido estimado e botão **Confirmar acionamento**; Consolidado de acionamentos com retorno, previsão de pagamento e **Pagamento identificado** pela aba `Arr_Vigente`.
-- Ações com nomes executivos: Cobrança direta, Análise interna, Inadimplência, Monitoramento e Adimplente. Cobrança direta sem saldo vencido passa para Monitoramento.
+- Ações com nomes executivos: Cobrança direta, Análise interna, Oportunidade de incremento, Monitoramento e Adimplente. Cobrança direta sem saldo vencido passa para Monitoramento.
 - Top arrecadação (acumulado do ano), gráficos Faturamento x Arrecadação (Δ mensal) e Pareto por macro cluster.
 - Registros de acionamento salvos no navegador (`localStorage`). O retrato em HTML da página de introdução continua funcionando para o Leste.
 

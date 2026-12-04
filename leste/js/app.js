@@ -2,19 +2,19 @@
 const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const MESES_L=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const META_PUB={ref:new Date().toISOString().slice(0,7),saldo:'—',arquivo:'—'};
-const ACOES=[{k:'Cobrança direta',sev:4},{k:'Análise interna',sev:3},{k:'Inadimplência',sev:2},{k:'Monitoramento',sev:1},{k:'Adimplente',sev:0}];
-const NOME_AC={'acionamento cliente':'Cobrança direta','acionamento interno':'Análise interna','verificar pagamento':'Inadimplência','radar':'Monitoramento','sem ação':'Adimplente','sem acao':'Adimplente'};
+const ACOES=[{k:'Cobrança direta',sev:4},{k:'Análise interna',sev:3},{k:'Oportunidade de incremento',sev:2},{k:'Monitoramento',sev:1},{k:'Adimplente',sev:0}];
+const NOME_AC={'acionamento cliente':'Cobrança direta','acionamento interno':'Análise interna','verificar pagamento':'Oportunidade de incremento','inadimplencia':'Oportunidade de incremento','radar':'Monitoramento','sem ação':'Adimplente','sem acao':'Adimplente'};
 const norm=x=>String(x||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
 const NOME_N=Object.fromEntries([...Object.entries(NOME_AC),...ACOES.map(a=>[a.k,a.k])].map(([k,v])=>[norm(k),v]));
 /* ação pelo status de arrecadação, usada quando a coluna Ação vem vazia, com erro ou com um texto que o painel não conhece */
-const acStatus=st=>{const x=norm(st);if(x.startsWith('sem pag'))return'Inadimplência';if(x.includes('critico')||x.includes('>30'))return'Cobrança direta';if(x.includes('moderado'))return'Análise interna';if(x.includes('leve'))return'Monitoramento';if(x.includes('em dia')||x.includes('antecip'))return'Adimplente';return null};
+const acStatus=st=>{const x=norm(st);if(x.startsWith('sem pag'))return'Oportunidade de incremento';if(x.includes('critico')||x.includes('>30'))return'Cobrança direta';if(x.includes('moderado'))return'Análise interna';if(x.includes('leve'))return'Monitoramento';if(x.includes('em dia')||x.includes('antecip'))return'Adimplente';return null};
 let AC_DERIV=0;
 const nomeAc=(a,st)=>{const k=NOME_N[norm(a)];if(k)return k;const d=acStatus(st);if(d){AC_DERIV++;return d}return String(a||'').trim()||'Adimplente'};
 const SEV=Object.fromEntries(ACOES.map(a=>[a.k,a.sev]));
 const COR={4:'#B42318',3:'#E8710A',2:'#F2B53A',1:'#4A86D2',0:'#123A7A'};
 const CRIT={'Cobrança direta':'Paga em média mais de 30 dias após o vencimento. Contato direto com o cliente para cobrar, negociar ou parcelar.',
  'Análise interna':'Paga em média de 16 a 30 dias após o vencimento. Conferir internamente fatura, cadastro, vencimento ou baixa do pagamento antes de cobrar.',
- 'Inadimplência':'Nenhum pagamento no histórico do ano. Investigar o motivo (processo judicial, matrícula inativa ou cortada, pagamento por outra matrícula) antes de cobrar.',
+ 'Oportunidade de incremento':'Nenhum pagamento no histórico do ano: possível receita a recuperar. Investigar o motivo (processo judicial, matrícula inativa ou cortada, pagamento por outra matrícula) antes de cobrar.',
  'Monitoramento':'Paga em média de 1 a 15 dias após o vencimento. Só acompanhar; se o atraso aumentar, passa para Análise interna.',
  'Adimplente':'Em dia ou pagando antes do vencimento. Nenhuma ação.'};
 const STS=['Pendente','Acionado','Em negociação','Regularizado','Sem retorno'];
@@ -43,7 +43,9 @@ const fP=r=>mSel>=0?fM(r):somaA(r.f), aP=r=>mSel>=0?aM(r):somaA(r.a);
 const perLbl=()=>{const y=META.ref.slice(0,4);return mSel>=0?MESES_L[mSel]+'/'+y:'acumulado '+y+' (jan–'+MESES[nMes()-1].toLowerCase()+')'};
 /* saldo vencido estimado = saldo de conta − saldo parcelado − fatura com vencimento futuro (a base não traz o vencido pronto) */
 const HOJE=(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})();
-const sv=r=>{const rest=Math.max(0,(r.s||0)-(r.sp||0));const av=(r.pv&&r.pv>HOJE)||r.spv==='Faturada - a vencer'?Math.min(rest,r.f[r.f.length-1]||0):0;return Math.max(0,rest-av)};
+const VD_REAL=()=>ROWS.some(r=>r.vd!=null);
+const svLbl=()=>VD_REAL()?'Saldo vencido':'Saldo vencido (estimado)';
+const sv=r=>{if(r.vd!=null)return r.vd;const rest=Math.max(0,(r.s||0)-(r.sp||0));const av=(r.pv&&r.pv>HOJE)||r.spv==='Faturada - a vencer'?Math.min(rest,r.f[r.f.length-1]||0):0;return Math.max(0,rest-av)};
 
 /* ---------- acionamento: estado ---------- */
 const stOf=r=>{const x=ACION[r.m];if(x&&x.st)return x.st;return sev(r)>=2?'Pendente':''};
@@ -77,7 +79,7 @@ function renderKpis(L){
    <button type="button" class="kb-card c1" data-card="fat"><div class="lbl">Faturado em ${MESES_L[mi]}</div><div class="val">${brk(fm)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)}</div><div class="go">Ver matrículas ›</div></button>
    <button type="button" class="kb-card c2" data-card="arr"><div class="lbl">Arrecadado em ${MESES_L[mi]}</div><div class="val">${brk(am)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)} · Diferença: <b>${brk(fm-am)}</b></div><div class="go">Ver matrículas ›</div></button>
    <button type="button" class="kb-card c3" data-card="sal"><div class="lbl">Saldo de conta</div><div class="val">${brk(sum(L,r=>r.s))}</div><div class="note">${sum(L,r=>r.q).toLocaleString('pt-BR')} faturas em aberto · saldo de ${esc(META.saldo)}</div><div class="go">Ver matrículas ›</div></button>
-   <button type="button" class="kb-card c4" data-card="ven"><div class="lbl">Vencidas em aberto</div><div class="val">${brk(sum(ven,r=>r.s))}</div><div class="note">${ven.length} matrículas</div><div class="go">Ver matrículas ›</div></button>
+   <button type="button" class="kb-card c4" data-card="ven"><div class="lbl">Vencidas em aberto</div><div class="val">${brk(sum(ven,VD_REAL()?sv:r=>r.s))}</div><div class="note">${ven.length} matrículas${VD_REAL()?' · saldo vencido':' · saldo de conta'}</div><div class="go">Ver matrículas ›</div></button>
   </div>`;
 }
 
@@ -88,7 +90,9 @@ const pendOK=r=>!FEITO.includes((ACION[r.m]||{}).st);
 const selRows=k=>filtered().filter(r=>r.resp===k&&selOf(k).has(r.ac)&&pendOK(r));
 const nSel=g=>g.rows.filter(r=>selOf(g.k).has(r.ac)&&pendOK(r)).length;
 /* sem saldo vencido não há cobrança direta: passa para Monitoramento */
-function ajusta(rows){rows.forEach(r=>{if(r.ac==='Cobrança direta'&&sv(r)<=0.01){r.ac='Monitoramento';r.reb=true}})}
+/* responsável padrão para quem não tem responsável na planilha (vazio = mantém 'Sem responsável') */
+const RESP_PADRAO='';
+function ajusta(rows){rows.forEach(r=>{if(r.ac==='Cobrança direta'&&sv(r)<=0.01){r.ac='Monitoramento';r.reb=true}if(r.resp==='Sem responsável'&&RESP_PADRAO){r.resp=RESP_PADRAO;r.respPad=true}})}
 function groups(L){
   const g={};L.forEach(r=>{(g[r.resp]??=[]).push(r)});
   return Object.keys(g).sort((a,b)=>{const ia=RESP_ORD.indexOf(a),ib=RESP_ORD.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)}).map(k=>({k,rows:g[k]}));
@@ -157,7 +161,7 @@ function renderCharts(L){
       y:{beginAtZero:true,grace:'8%',ticks:mMat==='n'?{precision:0}:tk},y1:{position:'right',min:0,max:100,grid:{display:false},ticks:{callback:v=>v+'%'}}},
     onClick:(e,el)=>{const p=el.find(x=>x.datasetIndex===1)||el[0];if(!p)return;F.mc=ks[p.index];syncF();vFila=0;setSeg('segFila','v','0');render();$('tFila').scrollIntoView({behavior:'smooth',block:'start'})}}});
   const pd=cum[nDark-1]||0;
-  $('paretoNota').innerHTML=ks.length?`<b>${nDark} de ${ks.length}</b> macro clusters (${pct(nDark/ks.length)}) concentram <b>${pct(pd/100)}</b> ${mMat==='n'?'das matrículas':mMat==='sv'?'do saldo vencido':'do saldo de conta'} · barras escuras = grupo que chega a 80% · clique numa barra para ver as matrículas${mMat==='sv'?' · saldo vencido estimado = saldo de conta menos parcelamento e fatura ainda a vencer':''}`:'Sem valores neste filtro.';
+  $('paretoNota').innerHTML=ks.length?`<b>${nDark} de ${ks.length}</b> macro clusters (${pct(nDark/ks.length)}) concentram <b>${pct(pd/100)}</b> ${mMat==='n'?'das matrículas':mMat==='sv'?'do saldo vencido':'do saldo de conta'} · barras escuras = grupo que chega a 80% · clique numa barra para ver as matrículas${mMat==='sv'?(VD_REAL()?' · saldo vencido da aba Saldo_Vencido':' · saldo vencido estimado = saldo de conta menos parcelamento e fatura ainda a vencer'):''}`:'Sem valores neste filtro.';
 }
 
 const ytd=x=>x.reduce((p,v)=>p+(v||0),0);
@@ -192,14 +196,15 @@ function renderCrit(){
    <tr><td>Atraso leve (1 a 15 dias)</td><td><span class="pill p1">Monitoramento</span></td></tr>
    <tr><td>Atraso moderado (16 a 30 dias)</td><td><span class="pill p3">Análise interna</span></td></tr>
    <tr><td>Atraso crítico (mais de 30 dias)</td><td><span class="pill p4">Cobrança direta</span></td></tr>
-   <tr><td>Sem pagamento no histórico</td><td><span class="pill p2">Inadimplência</span></td></tr></tbody></table>
+   <tr><td>Sem pagamento no histórico</td><td><span class="pill p2">Oportunidade de incremento</span></td></tr></tbody></table>
    <p style="margin:6px 0 0">Atraso = média de dias entre pagamento e vencimento. <b>A acionar</b> = cobrança direta, análise interna e inadimplência; <b>Monitoramento</b> só acompanha. Na planilha os nomes originais continuam (Acionamento cliente, Acionamento interno, Verificar pagamento, Radar, Sem Ação); o painel converte na leitura.</p></div>
-  <div><h3>Responsável pelo macro cluster</h3><table><tbody>${respTab()}</tbody></table><p style="margin:6px 0 0">Conforme a coluna Responsavel da planilha.</p></div>
+  <div><h3>Responsável pelo macro cluster</h3><table><tbody>${respTab()}</tbody></table><p style="margin:6px 0 0">Conforme a coluna Responsavel da planilha${RESP_PADRAO?'; quem vem sem responsável fica com '+esc(RESP_PADRAO)+' (definido no painel)':''}.</p></div>
   <div><h3>Leia antes de acionar</h3><ul>
-   <li><b>${sem.length} matrículas sem responsável</b> (${esc(semMc)}): a regra da planilha não cobre esses macro clusters. Defina quem aciona.</li>
+   ${sem.length?`<li><b>${sem.length} matrículas sem responsável</b> (${esc(semMc)}): a regra da planilha não cobre esses macro clusters. Defina quem aciona.</li>`:''}
+   ${ROWS.some(r=>r.respPad)?`<li><b>${ROWS.filter(r=>r.respPad).length} matrículas sem responsável na planilha</b> (${esc([...new Set(ROWS.filter(r=>r.respPad).map(r=>r.mc))].join(', '))}) foram atribuídas a <b>${esc(RESP_PADRAO)}</b> no painel.</li>`:''}
    <li>O <b>status do acionamento</b> é registrado aqui no painel ${dbOk?'e fica <b>compartilhado</b> com quem abre o painel':'<b>só neste navegador</b> (armazenamento compartilhado indisponível agora)'}; ele não volta para a planilha.</li>
    <li>Mês ${esc(META.ref.slice(5,7))}/${esc(META.ref.slice(0,4))} ainda em aberto: faturamento e arrecadação do mês são parciais. Saldo de conta de ${esc(META.saldo)}.</li>
-   ${ROWS.some(r=>r.reb)?`<li><b>${ROWS.filter(r=>r.reb).length} matrículas saíram de Cobrança direta para Monitoramento</b> por não terem saldo vencido (estimado). Sem valor vencido, não há o que cobrar agora; elas seguem acompanhadas.</li>`:''}
+   ${ROWS.some(r=>r.reb)?`<li><b>${ROWS.filter(r=>r.reb).length} matrículas saíram de Cobrança direta para Monitoramento</b> por não terem saldo vencido. Sem valor vencido, não há o que cobrar agora; elas seguem acompanhadas.</li>`:''}
    ${AC_DERIV?`<li><b>${AC_DERIV} matrículas vieram com a coluna Ação vazia, com erro ou com um nome diferente</b>; o painel definiu a ação pelo Status Arrecadação. Vale conferir a fórmula da coluna Ação na planilha.</li>`:''}
    <li>Base: <b>${esc(META.arquivo)}</b> (${ROWS.length} matrículas).</li></ul></div>`;
 }
@@ -353,7 +358,7 @@ function renderCons(){
   const sal=xs=>sum(xs.map(x=>L.find(r=>r.m==x.m)).filter(Boolean),r=>r.s);
   const pend=pendentes(L);
   $('consStats').innerHTML=`<div class="cs"><span>Acionadas</span><b>${all.length}</b></div>
-   <div class="cs"><span>Pendentes</span><b style="color:var(--laranja-texto)">${pend.length}</b><small>${brk(sum(pend,sv))} vencido</small></div>
+   <div class="cs"><span>Pendentes</span><b style="color:var(--laranja-texto)">${pend.length}</b></div>
    <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
    <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
    <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
@@ -381,18 +386,48 @@ async function xlsCons(){
 }
 
 /* ---------- mensagem e Excel ---------- */
+/* macro clusters tratados em ação de campo com a fiscalização */
+const MC_CAMPO=/massivo|social|sem macro/i;
+const ehCampo=rs=>rs.length>0&&rs.every(r=>MC_CAMPO.test(r.mc));
+/* Projuris: clientes em processo judicial */
+const ehJud=rs=>rs.length>0&&rs.every(r=>/projuris/i.test(r.mc));
 function msgFor(rs,titulo){
   const acc=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
-  const mi=+META.ref.slice(5,7)-1;
-  let t=`Olá${titulo?', '+titulo:''}!\n\nSegue a fila de acionamento da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${MESES_L[mi]}/${META.ref.slice(0,4)}, saldo de ${META.saldo}.\n`;
-  const mcs=[...new Set(acc.map(r=>r.mc))];if(mcs.length)t+=`Macro cluster: ${mcs.join(', ')}.\n`;
+  const mi=+META.ref.slice(5,7)-1,ref=`${MESES_L[mi]}/${META.ref.slice(0,4)}`,campo=ehCampo(acc),jud=!campo&&ehJud(acc);
+  const mcs=[...new Set(acc.map(r=>r.mc))];
+  let t=`Olá${titulo?', '+titulo:''}!\n\n`;
+  if(campo){
+    t+=`Segue a relação de matrículas da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, para a ação de campo com a fiscalização.\n`;
+    t+=`São ligações com possíveis oportunidades de incremento de receita e possíveis irregularidades, que precisam de verificação no local.\n`;
+  }else if(jud){
+    t+=`Segue a relação de matrículas da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, saldo de ${META.saldo}, de clientes que constam em processo judicial (Projuris).\n`;
+    t+=`Preciso da atualização da situação de cada processo e da confirmação de onde já é possível seguir com a cobrança dos valores vencidos.\n`;
+  }else t+=`Segue a fila de acionamento da base GC 10K – Garantia de Receita (Superintendência Leste), referência ${ref}, saldo de ${META.saldo}.\n`;
+  if(mcs.length)t+=`Macro cluster: ${mcs.join(', ')}.\n`;
   t+=`\n${acc.length} matrículas · saldo de conta ${brl(sum(acc,r=>r.s))} · saldo vencido ${brl(sum(acc,sv))}\n`;
   ACOES.forEach(a=>{const R=acc.filter(r=>r.ac===a.k);if(!R.length)return;
     t+=`\n▸ ${a.k.toUpperCase()} (${R.length})\n`;
-    R.forEach((r,i)=>{t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${r.pv?' – próx. venc. '+dbr(r.pv):''}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`})});
+    R.forEach((r,i)=>{
+      if(jud)t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ligação ${String(r.sit||'').replace(/^[A-Z]-/,'').toLowerCase()||'—'} – ${r.st}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
+      else if(campo)t+=`${i+1}) ${r.m} – ${r.n} – ${[r.b,r.c].filter(Boolean).join(', ')} – ligação ${String(r.sit||'').replace(/^[A-Z]-/,'').toLowerCase()||'—'} – ${r.sub||r.cat} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`;
+      else t+=`${i+1}) ${r.m} – ${r.n} – saldo ${brl(r.s)} (vencido ${brl(sv(r))}) – ${r.st}${r.pv?' – próx. venc. '+dbr(r.pv):''}${r.spv==='Vencida em aberto'?' – VENCIDA EM ABERTO':''}${stOf(r)&&stOf(r)!=='Pendente'?' – já '+stOf(r).toLowerCase():''}\n`})});
   if(!acc.length)t+='\nNenhuma matrícula a acionar neste recorte.\n';
-  t+=`\n(Saldo vencido estimado: saldo de conta menos parcelamento e fatura ainda a vencer.)\n`;
-  t+=`\nPeço, por favor, retorno com a situação de cada matrícula (contato feito, previsão de pagamento ou pendência).\n\nObrigado!`;
+  if(!VD_REAL())t+=`\n(Saldo vencido estimado: saldo de conta menos parcelamento e fatura ainda a vencer.)\n`;
+  if(campo){
+    t+=`\nNa vistoria, peço verificar em cada endereço:\n`;
+    t+=`• se o imóvel está ocupado e se o uso real confere com a categoria cadastrada;\n`;
+    t+=`• o hidrômetro: se existe, se está funcionando e se a leitura confere;\n`;
+    t+=`• sinais de ligação irregular, by-pass ou religação sem autorização (principalmente nas ligações cortadas ou inativas);\n`;
+    t+=`• os dados do responsável pelo imóvel, para atualização cadastral.\n`;
+    t+=`\nPor favor, me retorne com o resultado de cada matrícula: o que foi constatado, fotos quando houver e a providência sugerida (cobrança, regularização, notificação ou atualização de cadastro).\n\nObrigado!`;
+  }else if(jud){
+    t+=`\nPara cada matrícula, peço, por favor, retorno com:\n`;
+    t+=`• número e fase atual do processo;\n`;
+    t+=`• se há decisão (liminar, suspensão, acordo homologado ou depósito judicial) que impeça a cobrança ou o corte;\n`;
+    t+=`• se a dívida discutida no processo inclui as faturas vencidas listadas ou só um período anterior;\n`;
+    t+=`• para os clientes sem impedimento e com valor vencido: a liberação para a ação de cobrança (contato, notificação, negativação ou corte, conforme o caso).\n`;
+    t+=`\nAssim conseguimos separar o que está garantido no processo do que pode ser cobrado agora.\n\nObrigado!`;
+  }else t+=`\nPeço, por favor, retorno com a situação de cada matrícula (contato feito, previsão de pagamento ou pendência).\n\nObrigado!`;
   return t;
 }
 function openMsg(rs,titulo){
@@ -412,7 +447,7 @@ function openMsg(rs,titulo){
 }
 async function confirmar(rs,titulo,canal){
   const b=$('mConf'),msg=$('mConfMsg');b.disabled=true;const da=hoje(),at=Date.now();let ok=0,fail=0;
-  const obs=`Enviada mensagem de acionamento (${rs.length} matrículas)`;
+  const obs=ehCampo(rs)?`Enviada para ação de campo com a fiscalização (${rs.length} matrículas)`:ehJud(rs)?`Enviada consulta da situação judicial e liberação de cobrança (${rs.length} matrículas)`:`Enviada mensagem de acionamento (${rs.length} matrículas)`;
   for(const r of rs){
     const old=ACION[r.m]||{};
     const v={st:'Acionado',da,canal,qm:titulo||r.resp,obs,dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
@@ -429,11 +464,16 @@ async function confirmar(rs,titulo,canal){
 async function xls(rs,nome){
   if(!window.XLSX){toast('Biblioteca do Excel não carregou.');return}
   const R=rs.slice().sort((a,b)=>sev(b)-sev(a)||b.s-a.s);
-  const n=R[0]?R[0].f.length:11;
-  const out=R.map(r=>{const o={'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Status arrecadação':r.st,'Próx. vencimento':dbr(r.pv),'Situação próx. venc.':r.spv,
-    'Faturado mês':fM(r),'Arrecadado mês':aM(r),'Saldo de conta':r.s,'Saldo vencido (estimado)':Math.round(sv(r)*100)/100,'Ação na planilha':r.reb?'Cobrança direta (sem vencido)':r.ac,'Qtd faturas':r.q,'Status acionamento':stOf(r),'Data do acionamento':dbr((ACION[r.m]||{}).da),'O que foi feito':(ACION[r.m]||{}).obs||'','Data do retorno':dbr((ACION[r.m]||{}).dr),'Retorno do acionamento':(ACION[r.m]||{}).ret||'','Previsão de pagamento':dbr((ACION[r.m]||{}).prev),'Obs. da planilha':r.obs,'Classificação':r.cl,'Subcategoria':r.sub,'Bairro':r.b,'Cidade':r.c};
-    for(let i=0;i<n;i++){o['Fat '+MESES[i]]=r.f[i];o['Arr '+MESES[i]]=r.a[i]}return o});
-  const ws=XLSX.utils.json_to_sheet(out);ws['!cols']=Object.keys(out[0]||{}).map(k=>({wch:k==='Cliente'?40:14}));
+  /* layout fixo do Excel da fila: 12 colunas da matrícula + 5 do acionamento */
+  const dt=v=>v?(Date.UTC(+v.slice(0,4),+v.slice(5,7)-1,+v.slice(8,10))-Date.UTC(1899,11,30))/864e5:'';
+  const COLS=[['Matrícula',11],['Cliente',42],['Macro cluster',15],['Responsável',14],['Ação',17],['Status arrecadação',26],['Próx. vencimento',14,'d'],['Situação próx. venc.',28],['Faturado mês',14,'n'],['Arrecadado mês',14,'n'],['Saldo de conta',15,'n'],[svLbl(),15,'n'],
+    ['Data do acionamento',14,'d'],['O que foi feito',40],['Data do retorno',14,'d'],['Retorno do acionamento',40],['Previsão de pagamento',14,'d']];
+  const aoa=[COLS.map(c=>c[0])].concat(R.map(r=>{const x=ACION[r.m]||{};
+    return [r.m,r.n,r.mc,r.resp,r.ac,r.st,dt(r.pv),r.spv,fM(r),aM(r),r.s,Math.round(sv(r)*100)/100,dt(x.da),x.obs||'',dt(x.dr),x.ret||'',dt(x.prev)]}));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=COLS.map(c=>({wch:c[1]}));
+  for(let i=1;i<aoa.length;i++)COLS.forEach((c,j)=>{const cell=ws[XLSX.utils.encode_cell({r:i,c:j})];if(!cell)return;if(c[2]==='n')cell.z='#,##0.00';if(c[2]==='d'&&cell.t==='n')cell.z='dd/mm/yyyy'});
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(aoa.length-1,1),c:COLS.length-1}})};
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Fila');
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   const fn=`Acionamento GC 10K - ${nome}.xlsx`;
@@ -450,13 +490,14 @@ function parseWb(wb){
   let last=29;while(last>18&&!A.slice(2).some(r=>r&&+r[last]))last--;
   const nm=last-17;const d=v=>isD(v)?v.toISOString().slice(0,10):null;const num=v=>isFinite(+v)&&v!==null&&v!==''?Math.round(+v*100)/100:0;
   const t=v=>v==null?'':String(v).trim().replace(/^'/,'');
+  const vdm={};const vs=wb.Sheets['Saldo_Vencido'];if(vs)XLSX.utils.sheet_to_json(vs,{header:1,raw:true}).slice(1).forEach(r=>{if(r&&r[0])vdm[+r[0]]=Math.round((+r[1]||0)*100)/100});
   const pg={};const av=wb.Sheets['Arr_Vigente'];
   if(av)XLSX.utils.sheet_to_json(av,{header:1,raw:true}).slice(1).forEach(r=>{if(!r||!r[0]||!(isD(r[4])))return;const k=+r[0],v=+r[2]||0;if(!pg[k]||r[4]>pg[k][0])pg[k]=[r[4],t(r[7]),v];else if(+r[4]===+pg[k][0])pg[k][2]+=v});
   const hdr=H[18+nm-1];const ref=isD(hdr)?new Date(hdr.getTime()+12*36e5).toISOString().slice(0,7):META_PUB.ref;
   const rows=A.slice(2).filter(r=>r&&r[0]).map(r=>{const m=+r[0];const mc=t(r[13]);const o={m,n:t(r[11]),sit:t(r[2]),cat:t(r[7]),sub:t(r[8]).replace(', ','. '),cl:t(r[9]),cur:t(r[12])||'-',mc:(!mc||mc==='-')?'Sem macro cluster':mc.replace(', ','. '),b:t(r[15]),c:t(r[16]),
     f:Array.from({length:nm},(_,i)=>num(r[18+i])),a:Array.from({length:nm},(_,i)=>num(r[31+i])),nfc:num(r[44]),nfa:num(r[45]),pq:num(r[46]),sp:num(r[47]),q:num(r[48]),s:num(r[49]),
     dmp:typeof r[52]==='number'?r[52]:null,dpv:typeof r[53]==='number'?Math.round(r[53]*10)/10:null,st:t(r[54])||'Sem pagamento',pv:d(r[55]),spv:t(r[56]),ac:nomeAc(t(r[57]),t(r[54])||'Sem pagamento'),resp:t(r[58])||'Sem responsável',obs:t(r[59])};
-    if(pg[m]){o.pg=d(pg[m][0]);o.tp=pg[m][1];o.pgv=Math.round(pg[m][2]*100)/100}return o});
+    if(pg[m]){o.pg=d(pg[m][0]);o.tp=pg[m][1];o.pgv=Math.round(pg[m][2]*100)/100}if(vs)o.vd=vdm[m]||0;return o});
   if(!rows.length)throw new Error('Nenhuma matrícula encontrada na base_GC_10k.');
   return{rows,ref};
 }
@@ -517,7 +558,7 @@ function status(){
    :`<span class="dot ok"></span><b>${esc(META.origem||'Planilha')}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · saldo do ${esc(META.saldo)} · acionamentos salvos neste navegador`;
 }
 function afterLoad(){
-  {const c={};ROWS.forEach(r=>c[r.resp]=(c[r.resp]||0)+1);RESP_ORD=Object.keys(c).filter(k=>k!=='Sem responsável').sort((a,b)=>c[b]-c[a]).concat('Sem responsável')}
+  {const c={};ROWS.forEach(r=>c[r.resp]=(c[r.resp]||0)+1);RESP_ORD=Object.keys(c).filter(k=>k!=='Sem responsável'&&k!==RESP_PADRAO).sort((a,b)=>c[b]-c[a]).concat(RESP_PADRAO?[RESP_PADRAO]:[],'Sem responsável')}
   const mi=+META.ref.slice(5,7)-1;$('refMes').textContent=MESES_L[mi]+'/'+META.ref.slice(0,4);$('refNote').textContent='Saldo de '+META.saldo;
   buildFilters();syncF();status();renderCrit();render();
 }
@@ -556,7 +597,6 @@ $('resps').addEventListener('mouseout',e=>{const l=e.target.closest('.rc-l');if(
 $('resps').addEventListener('focusin',e=>{const l=e.target.closest('.rc-l');if(l)showTip(l)});
 $('resps').addEventListener('focusout',hideTip);
 addEventListener('scroll',hideTip,{passive:true});
-$('btnMsgAll').onclick=()=>openMsg(filtered().filter(r=>sev(r)>=2),F.resp&&F.resp!=='Sem responsável'?F.resp:'');
 $('btnXls').onclick=()=>xls(filaRows(filtered()),'Top arrecadação'+(F.resp||F.mc?' - '+(F.resp||F.mc):''));
 $('dClose').onclick=()=>{if(cur&&LST&&$('dBody').querySelector('.form')&&LST.back){LST.back=false;openList(LST.k)}else $('dlg').close()};
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};

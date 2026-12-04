@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.2.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.3.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -67,11 +67,11 @@ A partir da versão 2.0.0 o painel Leste é o **painel de acionamento** da base 
 |---|---|---|
 | Cobrança direta | Acionamento cliente | mais de 30 dias — sem saldo vencido passa para Monitoramento |
 | Análise interna | Acionamento interno | 16 a 30 dias |
-| Inadimplência | Verificar pagamento | nenhum pagamento no histórico |
+| Oportunidade de incremento | Oportunidade de incremento (antes: Verificar pagamento) | nenhum pagamento no histórico |
 | Monitoramento | Radar | 1 a 15 dias |
 | Adimplente | Sem Ação | em dia ou antecipado |
 
-Se a coluna `Ação` vier vazia, com erro ou com outro nome, o painel define a ação pelo `Status Arrecadação` e avisa no quadro de critérios. **Saldo vencido (estimado)** = saldo de conta − saldo parcelado − fatura com vencimento futuro (a base não traz o vencido pronto).
+Se a coluna `Ação` vier vazia, com erro ou com outro nome, o painel define a ação pelo `Status Arrecadação` e avisa no quadro de critérios. **Saldo vencido** vem da aba **`Saldo_Vencido`** (colunas `NUM_LIGACAO` e `Saldo_total`); sem essa aba, o painel estima: saldo de conta − saldo parcelado − fatura com vencimento futuro.
 
 ### Planilha esperada
 
@@ -82,6 +82,7 @@ Minha pasta/
 
 - Formato **.xlsx**. Se houver várias planilhas, o painel prefere nomes com `10k`, depois `Garantia`, `GC` e `Leste`, e em seguida a mais recente; usa a primeira que tiver a aba **`base_GC_10k`**.
 - Aba **`base_GC_10k`**: cabeçalho na linha 2, com `NUM_LIGACAO` na célula A2 e as colunas na posição da base atual (faturamento jan–dez nas colunas S–AD, arrecadação jan–dez em AF–AQ, `NFC`…`Saldo de Conta` em AS–AX, `Faturamento`/`Arrecadação` do mês, `Status Arrecadação`, `Próx. Vencimento`, `Situação Próx. Venc.`, `Ação`, `Responsavel` e `Observação` em AY–BH). O mês de referência é o último mês com valor.
+- Aba **`Saldo_Vencido`** (opcional): saldo vencido por matrícula; vazio = sem vencido.
 - Aba **`Arr_Vigente`** (opcional): data e valor do último pagamento de cada matrícula, usados no detalhe e no **Pagamento identificado**.
 
 ### Registros de acionamento
