@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.2 — 04/12/2026
+
+- Introdução: o botão **Baixar painel com números (HTML)** voltava erro ("e.replace is not a function") ao gerar o painel **Leste**, com qualquer nome de arquivo. Desde a 2.0.0 o Leste passava a planilha ao leitor de Excel de um jeito que não funciona quando o painel roda dentro da página de introdução. Agora a leitura é a mesma do Interior Lagos.
+- Introdução: o seletor também aceita planilhas **.xlsm**, como os painéis.
+
 ## 2.4.1 — 04/12/2026
 
 - Painel Leste: matrículas sem responsável na planilha (Massivo, Social e sem macro cluster) passam a ficar com **Camila** também no GitHub, como no painel do Claude.

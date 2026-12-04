@@ -523,7 +523,7 @@ async function carregarArquivos(cands,origem,modo){
   fs.sort((x,y)=>scoreNome(y.c.name)-scoreNome(x.c.name)||y.f.lastModified-x.f.lastModified);
   const erros=[];
   for(const x of fs.slice(0,15)){
-    try{const wb=XLSX.read(await x.f.arrayBuffer(),{cellDates:true});if(!wb.Sheets['base_GC_10k']){erros.push(x.c.name+': sem a aba base_GC_10k');continue}
+    try{const wb=XLSX.read(new Uint8Array(await x.f.arrayBuffer()),{type:'array',cellDates:true});if(!wb.Sheets['base_GC_10k']){erros.push(x.c.name+': sem a aba base_GC_10k');continue}
       AC_DERIV=0;const p=parseWb(wb);ajusta(p.rows);
       ROWS=p.rows;PUB=p.rows;LOCAL=true;META={ref:p.ref,saldo:'arquivo de '+new Date(x.f.lastModified).toLocaleDateString('pt-BR'),arquivo:x.c.path||x.c.name,origem:origem.rotulo};
       $('sheet').classList.remove('vazio');afterLoad();return {arquivo:x.c.name,linhas:ROWS.length}}
