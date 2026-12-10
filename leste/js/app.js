@@ -242,7 +242,8 @@ function openDet(m){
    <label class="fl">O que foi feito<textarea id="aObs" placeholder="Ex.: enviada a fila por e-mail, cobrado o pagamento da fatura de novembro">${esc(x.obs||'')}</textarea></label>
    <div class="fg">
     <label>Data do retorno<input type="date" id="aDr" value="${esc(x.dr||'')}"></label>
-    <label>Previsão de pagamento<input type="date" id="aPv" value="${esc(x.prev||'')}"></label>
+    <label>Data de previsão de pagamento<input type="date" id="aPv" value="${esc(x.prev||'')}"></label>
+    <label>Previsão de pagamento (detalhe)<input id="aPo" value="${esc(x.prevObs||'')}" placeholder="Ex.: Ref. 10 paga no dia 11/12"></label>
    </div>
    <label class="fl">Retorno do acionamento<textarea id="aRet" placeholder="O que responderam: promessa de pagamento, contestação, pedido de parcelamento…">${esc(x.ret||'')}</textarea></label>
    <div class="row"><button class="btn" id="aSave" type="button" ${canWrite?'':'disabled'}>Salvar registro</button>${ACION[r.m]&&canWrite?'<button class="btn ghost bdes" id="aDes" type="button">Desfazer acionamento</button>':''}<span id="aMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div>
@@ -259,10 +260,10 @@ async function resolveNames(ids){
   ids=[...new Set(ids.filter(i=>i&&!(i in names)))];if(!ids.length||!user)return;
   try{const ps=await user.profiles(ids);ids.forEach(i=>names[i]=(ps[i]&&ps[i].name)||'');renderCons();if(cur&&$('dlg').open&&$('dBody').querySelector('.form')&&!document.activeElement?.closest?.('.form'))openDet(cur.m)}catch(e){}
 }
-const FLD=['st','da','canal','qm','obs','dr','prev','ret'];
+const FLD=['st','da','canal','qm','obs','dr','prev','prevObs','ret'];
 async function save(){
   const r=cur;if(!r)return;
-  const v={st:$('aSt').value,da:$('aDa').value,canal:$('aCa').value,qm:$('aQm').value.trim(),obs:$('aObs').value.trim(),dr:$('aDr').value,prev:$('aPv').value,ret:$('aRet').value.trim()};
+  const v={st:$('aSt').value,da:$('aDa').value,canal:$('aCa').value,qm:$('aQm').value.trim(),obs:$('aObs').value.trim(),dr:$('aDr').value,prev:$('aPv').value,prevObs:$('aPo').value.trim(),ret:$('aRet').value.trim()};
   const old=ACION[r.m]||{};if(FLD.every(k=>(old[k]||'')===v[k])){toast('Nada mudou.');return}
   if(v.st&&v.st!=='Pendente'&&!v.da)v.da=hoje();
   const at=Date.now(),h=[...(old.h||[]),{...v,by:uid||'',at}].slice(-15);
@@ -324,7 +325,7 @@ async function desfazer(ms){
 }
 /* ---------- consolidado de acionamentos ---------- */
 let vCons='atual',fCons='';
-const diasDe=d=>d?Math.floor((Date.parse(hoje())-Date.parse(d))/864e5):null;
+const diasDe=d=>d?Math.max(0,Math.floor((Date.parse(hoje())-Date.parse(d))/864e5)):null;
 /* pagamento identificado na base depois da data do acionamento: vira retorno automático */
 function efet(r,g){
   if(!r||!g||g.ret||!g.da||!r.pg||r.pg<g.da)return g;
@@ -335,7 +336,7 @@ async function regAuto(){
   const alvo=Object.values(ACION).map(x=>[byM[x.m],x]).filter(([r,x])=>r&&efet(r,x).auto);
   if(!alvo.length)return;const b=$('btnAuto');b.disabled=true;let ok=0;const at=Date.now();
   for(const [r,x] of alvo){const e=efet(r,x);
-    const v={st:'Regularizado',da:x.da||'',canal:x.canal||'',qm:x.qm||'',obs:x.obs||'',dr:e.dr,prev:x.prev||'',ret:e.ret};
+    const v={st:'Regularizado',da:x.da||'',canal:x.canal||'',qm:x.qm||'',obs:x.obs||'',dr:e.dr,prev:x.prev||'',prevObs:x.prevObs||'',ret:e.ret};
     const doc={m:r.m,...v,by:uid||'',at,h:[...(x.h||[]),{...v,by:uid||'',at}].slice(-15)};
     b.textContent=`Registrando ${ok+1} de ${alvo.length}…`;
     try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;break}}}
@@ -372,14 +373,14 @@ function renderCons(){
   $('tCons').innerHTML=`<thead><tr><th>Data acion.</th><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Canal · acionado</th><th>O que foi feito</th><th>Status</th><th>Data retorno</th><th>Retorno do acionamento</th><th>Prev. pagto</th><th class="n">Dias s/ retorno</th><th class="n">Saldo</th><th>Registrado por</th></tr></thead><tbody>`+
    I.map(({r,g})=>{const st=g.st||'',dd=!g.ret&&g.da?diasDe(g.da):null;
     return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(g.da)}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td>${esc([g.canal,g.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(g.obs)}">${g.pend?`<span class="pill p${sev(r)}">${esc(r.ac)}</span>`:esc(g.obs||'—')}</td>
-    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${esc(st)}</span>`:'—'}</td><td>${dbr(g.dr)}</td><td class="ob" title="${esc(g.ret)}" style="${g.auto?'color:#1f8a70;font-weight:600':g.ret?'color:var(--preto)':''}">${g.ret?esc(g.ret)+(g.auto?' <span class="tagb">base</span>':''):g.pend?'<span style="color:var(--a4);font-weight:600">Não acionado</span>':'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td><td>${dbr(g.prev)}</td>
+    <td>${st?`<span class="ac s-${st.split(' ')[0]}">${esc(st)}</span>`:'—'}</td><td>${dbr(g.dr)}</td><td class="ob" title="${esc(g.ret)}" style="${g.auto?'color:#1f8a70;font-weight:600':g.ret?'color:var(--preto)':''}">${g.ret?esc(g.ret)+(g.auto?' <span class="tagb">base</span>':''):g.pend?'<span style="color:var(--a4);font-weight:600">Não acionado</span>':'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td><td title="${esc(g.prevObs||'')}">${dbr(g.prev)}${g.prevObs?` <small style="color:var(--muted)">${esc(g.prevObs.length>40?g.prevObs.slice(0,39)+'…':g.prevObs)}</small>`:''}</td>
     <td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd==null?'—':dd}</td><td class="n">${brl(r.s)}</td><td>${esc(names[g.by]||'—')}${g.at?` <small style="color:var(--muted)">${new Date(g.at).toLocaleDateString('pt-BR')}</small>`:''}</td></tr>`}).join('')+'</tbody>';
   resolveNames(I.map(i=>i.g.by));
 }
 async function xlsCons(){
   if(!window.XLSX){toast('Biblioteca do Excel não carregou.');return}
   const I=consItems(filtered());if(!I.length){toast('Nada para exportar.');return}
-  const out=I.map(({r,g})=>({'Data do acionamento':dbr(g.da),'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Canal':g.canal||'','Acionado (quem recebeu)':g.qm||'','O que foi feito':g.obs||'','Status':g.st||'','Data do retorno':dbr(g.dr),'Retorno do acionamento':g.ret||'','Previsão de pagamento':dbr(g.prev),'Dias sem retorno':!g.ret&&g.da?diasDe(g.da):'','Saldo de conta':r.s,'Registrado por':names[g.by]||'','Registrado em':g.at?new Date(g.at).toLocaleString('pt-BR'):''}));
+  const out=I.map(({r,g})=>({'Data do acionamento':dbr(g.da),'Matrícula':r.m,'Cliente':r.n,'Macro cluster':r.mc,'Responsável':r.resp,'Ação':r.ac,'Canal':g.canal||'','Acionado (quem recebeu)':g.qm||'','O que foi feito':g.obs||'','Status':g.st||'','Data do retorno':dbr(g.dr),'Retorno do acionamento':g.ret||'','Data de previsão de pagamento':dbr(g.prev),'Previsão de pagamento (detalhe)':g.prevObs||'','Dias sem retorno':!g.ret&&g.da?diasDe(g.da):'','Saldo de conta':r.s,'Registrado por':names[g.by]||'','Registrado em':g.at?new Date(g.at).toLocaleString('pt-BR'):''}));
   const ws=XLSX.utils.json_to_sheet(out);ws['!cols']=Object.keys(out[0]).map(k=>({wch:/Cliente|feito|Retorno do/.test(k)?40:15}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Acionamentos');
   const fn='Consolidado de acionamentos GC 10K.xlsx';
@@ -398,7 +399,7 @@ function dataISO(v){
   m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
   return null;
 }
-const COLS_IMP={m:['matricula','num_ligacao'],da:['data do acionamento','data acionamento'],obs:['o que foi feito'],dr:['data do retorno','data retorno'],ret:['retorno do acionamento','retorno'],prev:['previsao de pagamento','prev. pagto','previsao pagamento'],st:['status acionamento','status'],canal:['canal'],qm:['acionado (quem recebeu)','quem recebeu']};
+const COLS_IMP={m:['matricula','num_ligacao'],da:['data do acionamento','data acionamento'],obs:['o que foi feito'],dr:['data do retorno','data retorno'],ret:['retorno do acionamento','retorno'],prev:['data de previsao de pagamento','data da previsao de pagamento','data previsao de pagamento','data de previsao'],prevObs:['previsao de pagamento','prev. pagto','previsao pagamento','previsao de pagamento (detalhe)'],st:['status acionamento','status'],canal:['canal'],qm:['acionado (quem recebeu)','quem recebeu']};
 function lerRetorno(wb){
   const out=[],avisos=[];let achou=false;
   for(const nome of wb.SheetNames){
@@ -409,6 +410,7 @@ function lerRetorno(wb){
     A.slice(hi+1).forEach((r,j)=>{if(!r)return;const m=+String(r[ix.m]??'').replace(/\D/g,'');if(!m)return;
       const v={};for(const k of ['obs','ret','canal','qm']){if(ix[k]!=null){const x=String(r[ix[k]]??'').trim();if(x&&x!=='—')v[k]=x}}
       for(const k of ['da','dr','prev']){if(ix[k]!=null){const x=dataISO(r[ix[k]]);if(x===null)avisos.push(`Linha ${hi+j+2}: data "${r[ix[k]]}" não reconhecida (${k==='da'?'acionamento':k==='dr'?'retorno':'previsão'}).`);else if(x)v[k]=x}}
+      if(ix.prevObs!=null){const raw=r[ix.prevObs],x=String(raw??'').trim();if(x&&x!=='—'){const d=dataISO(raw);if(d&&!v.prev)v.prev=d;else if(!d)v.prevObs=x}}
       if(ix.st!=null){const x=STS.find(s=>nh(s)===nh(r[ix.st]));if(x)v.st=x}
       out.push({m,v,linha:hi+j+2})});
   }
@@ -418,16 +420,17 @@ function lerRetorno(wb){
 function planoRetorno(lin){
   const byM=Object.fromEntries(ROWS.map(r=>[r.m,r]));const plano=[],fora=[],igual=[];
   for(const {m,v} of lin){const r=byM[m];if(!r){fora.push(m);continue}
-    const old=ACION[m]||{},novo={st:old.st||'',da:old.da||'',canal:old.canal||'',qm:old.qm||'',obs:old.obs||'',dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
-    const mud=[];for(const k of ['da','obs','dr','ret','prev','canal','qm','st']){if(v[k]!=null&&v[k]!==novo[k]){novo[k]=v[k];mud.push(k)}}
+    const old=ACION[m]||{},novo={st:old.st||'',da:old.da||'',canal:old.canal||'',qm:old.qm||'',obs:old.obs||'',dr:old.dr||'',prev:old.prev||'',prevObs:old.prevObs||'',ret:old.ret||''};
+    const mud=[];for(const k of ['da','obs','dr','ret','prev','prevObs','canal','qm','st']){if(v[k]!=null&&v[k]!==novo[k]){novo[k]=v[k];mud.push(k)}}
     if(v.ret&&!v.dr&&!novo.dr){novo.dr=hoje();mud.push('dr')}
+    if(!novo.ret&&(v.dr||v.prev||v.prevObs)){novo.ret=novo.prev?'Previsão de pagamento para '+dbr(novo.prev)+(novo.prevObs?' ('+novo.prevObs+')':''):novo.prevObs?'Previsão: '+novo.prevObs:'Retorno recebido';mud.push('ret');if(!novo.dr){novo.dr=hoje();mud.push('dr')}}
     if(!v.st&&novo.da&&(!novo.st||novo.st==='Pendente')){novo.st='Acionado';if(!mud.includes('st'))mud.push('st')}
     if(!mud.length){igual.push(m);continue}
     plano.push({r,old,novo,mud});
   }
   return {plano,fora,igual};
 }
-const ROT={da:'Data acion.',obs:'O que foi feito',dr:'Data retorno',ret:'Retorno',prev:'Prev. pagto',canal:'Canal',qm:'Acionado',st:'Status'};
+const ROT={da:'Data acion.',obs:'O que foi feito',dr:'Data retorno',ret:'Retorno',prev:'Prev. pagto',prevObs:'Previsão (detalhe)',canal:'Canal',qm:'Acionado',st:'Status'};
 function abrirImport(arqNome,lidos){
   const {plano,fora,igual}=planoRetorno(lidos.linhas);IMP={plano,arqNome};
   cur=null;const dlg=$('dlg');dlg.style.setProperty('--lvl','#1f8a70');
@@ -438,9 +441,9 @@ function abrirImport(arqNome,lidos){
    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="iConf" type="button" style="background:#1f8a70;border-color:#1f8a70" ${plano.length&&canWrite?'':'disabled'}>✓ Gravar ${plano.length} retornos</button><span id="iMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div></div>
    ${lidos.avisos.length?`<div class="cl-obs" style="display:block"><b>Atenção:</b> ${lidos.avisos.slice(0,8).map(esc).join(' · ')}</div>`:''}
    ${fora.length?`<div class="cl-obs" style="display:block">Não encontradas na base do painel: ${fora.slice(0,20).join(', ')}${fora.length>20?'…':''}</div>`:''}
-   <div class="panel" style="padding:0"><div class="tw" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Status</th><th>Data acion.</th><th>O que foi feito</th><th>Data retorno</th><th>Retorno</th><th>Prev. pagto</th></tr></thead><tbody>
-   ${plano.map(p=>{const c=k=>`<td class="${k==='obs'||k==='ret'?'ob':''}" title="${esc(p.novo[k])}" style="${p.mud.includes(k)?'background:#e7f6ef;font-weight:600':''}">${val(k,p.novo[k])}</td>`;
-     return `<tr><td>${p.r.m}</td><td class="name" title="${esc(p.r.n)}">${esc(p.r.n)}</td><td>${esc(p.r.resp)}</td>${c('st')}${c('da')}${c('obs')}${c('dr')}${c('ret')}${c('prev')}</tr>`}).join('')||'<tr><td class="empty" colspan="9">Nada novo para gravar.</td></tr>'}
+   <div class="panel" style="padding:0"><div class="tw" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Status</th><th>Data acion.</th><th>O que foi feito</th><th>Data retorno</th><th>Retorno</th><th>Data prev. pagto</th><th>Previsão (detalhe)</th></tr></thead><tbody>
+   ${plano.map(p=>{const c=k=>`<td class="${k==='obs'||k==='ret'||k==='prevObs'?'ob':''}" title="${esc(p.novo[k])}" style="${p.mud.includes(k)?'background:#e7f6ef;font-weight:600':''}">${val(k,p.novo[k])}</td>`;
+     return `<tr><td>${p.r.m}</td><td class="name" title="${esc(p.r.n)}">${esc(p.r.n)}</td><td>${esc(p.r.resp)}</td>${c('st')}${c('da')}${c('obs')}${c('dr')}${c('ret')}${c('prev')}${c('prevObs')}</tr>`}).join('')||'<tr><td class="empty" colspan="10">Nada novo para gravar.</td></tr>'}
    </tbody></table></div></div><p class="dnote" style="margin:0">Em verde, o que muda. Depois de gravar, os registros aparecem no Consolidado de acionamentos e no histórico de cada matrícula.</p>`;
   $('iConf').onclick=gravarRetorno;
   if(!dlg.open)dlg.showModal();
@@ -537,7 +540,7 @@ async function confirmar(rs,titulo,canal){
   const obs=ehCampo(rs)?`Enviada para ação de campo com a fiscalização (${rs.length} matrículas)`:ehJud(rs)?`Enviada consulta da situação judicial e liberação de cobrança (${rs.length} matrículas)`:ehPub(rs)?`Enviada consulta do processo de pagamento dos órgãos públicos (${rs.length} matrículas)`:`Enviada mensagem de acionamento (${rs.length} matrículas)`;
   for(const r of rs){
     const old=ACION[r.m]||{};
-    const v={st:'Acionado',da,canal,qm:titulo||r.resp,obs,dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
+    const v={st:'Acionado',da,canal,qm:titulo||r.resp,obs,dr:old.dr||'',prev:old.prev||'',prevObs:old.prevObs||'',ret:old.ret||''};
     const doc={m:r.m,...v,by:uid||'',at,h:[...(old.h||[]),{...v,by:uid||'',at}].slice(-15)};
     msg.textContent=`Registrando ${ok+fail+1} de ${rs.length}…`;
     try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}
@@ -554,9 +557,9 @@ async function xls(rs,nome){
   /* layout fixo do Excel da fila: 12 colunas da matrícula + 5 do acionamento */
   const dt=v=>v?(Date.UTC(+v.slice(0,4),+v.slice(5,7)-1,+v.slice(8,10))-Date.UTC(1899,11,30))/864e5:'';
   const COLS=[['Matrícula',11],['Cliente',42],['Macro cluster',15],['Responsável',14],['Ação',17],['Status arrecadação',26],['Próx. vencimento',14,'d'],['Situação próx. venc.',28],['Faturado mês',14,'n'],['Arrecadado mês',14,'n'],['Saldo de conta',15,'n'],[svLbl(),15,'n'],
-    ['Data do acionamento',14,'d'],['O que foi feito',40],['Data do retorno',14,'d'],['Retorno do acionamento',40],['Previsão de pagamento',14,'d']];
+    ['Data do acionamento',14,'d'],['O que foi feito',40],['Data do retorno',14,'d'],['Retorno do acionamento',40],['Previsão de pagamento',30],['Data de Previsão de pagamento',14,'d']];
   const aoa=[COLS.map(c=>c[0])].concat(R.map(r=>{const x=ACION[r.m]||{};
-    return [r.m,r.n,r.mc,r.resp,r.ac,r.st,dt(r.pv),r.spv,fM(r),aM(r),r.s,Math.round(sv(r)*100)/100,dt(x.da),x.obs||'',dt(x.dr),x.ret||'',dt(x.prev)]}));
+    return [r.m,r.n,r.mc,r.resp,r.ac,r.st,dt(r.pv),r.spv,fM(r),aM(r),r.s,Math.round(sv(r)*100)/100,dt(x.da),x.obs||'',dt(x.dr),x.ret||'',x.prevObs||'',dt(x.prev)]}));
   const ws=XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols']=COLS.map(c=>({wch:c[1]}));
   for(let i=1;i<aoa.length;i++)COLS.forEach((c,j)=>{const cell=ws[XLSX.utils.encode_cell({r:i,c:j})];if(!cell)return;if(c[2]==='n')cell.z='#,##0.00';if(c[2]==='d'&&cell.t==='n')cell.z='dd/mm/yyyy'});

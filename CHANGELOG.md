@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0 — 10/12/2026
+
+- Painel Leste: o Excel da fila ganha a coluna **Data de Previsão de pagamento** (data) ao lado de **Previsão de pagamento**, que passa a ser o texto do detalhe (ex.: "Ref. 10 paga no dia 11/12"). O registro da matrícula tem os dois campos.
+- Importar retorno: lê as duas colunas; arquivos antigos, com a data em "Previsão de pagamento", continuam funcionando. Linha com data de retorno ou previsão e sem texto de retorno passa a contar como **Com retorno**.
+- Dias sem retorno não fica mais negativo quando a data do acionamento é futura.
+
 ## 2.5.0 — 10/12/2026
 
 - Painel Leste: botão **Importar retorno (Excel)** no Consolidado de acionamentos. Lê o mesmo Excel baixado no painel, preenchido pelo responsável (Data do acionamento, O que foi feito, Data do retorno, Retorno do acionamento, Previsão de pagamento), mostra o que muda e grava. Campo vazio no arquivo não apaga o que já está registrado; quem tem data de acionamento passa para Acionado. Aceita datas como data do Excel ou texto dd/mm/aaaa.
