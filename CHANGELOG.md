@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.0 — 10/12/2026
+
+- Painel Leste: as caixas de **Quem acionar** mostram a projeção do mês vigente (média arrecadada nos 3 meses anteriores) e quanto já entrou; as listas de matrículas ganham a arrecadação de cada um dos 3 meses, a **Média 3 meses** (= projeção), **Falta** e o indicador de % atingido.
+- Painel Leste: caixa **Projeção de arrecadação** por macro cluster. Usa a média dos 3 meses anteriores ao mês vigente (pagantes por mês, faturado médio, % arrecadado e arrecadação média) como projeção do mês, e compara com o que já foi arrecadado: % atingido e quanto falta. Segue o filtro de Mês e os demais filtros. Clicar num macro cluster (ou no total) abre as matrículas com quantos dos 3 meses pagaram, média arrecadada, arrecadado no mês e quanto falta.
+
 ## 2.6.0 — 10/12/2026
 
 - Painel Leste: o Excel da fila ganha a coluna **Data de Previsão de pagamento** (data) ao lado de **Previsão de pagamento**, que passa a ser o texto do detalhe (ex.: "Ref. 10 paga no dia 11/12"). O registro da matrícula tem os dois campos.

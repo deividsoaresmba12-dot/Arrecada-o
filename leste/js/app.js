@@ -64,7 +64,7 @@ function buildFilters(){
 }
 
 /* ---------- render ---------- */
-function render(){const L=filtered();renderKpis(L);renderResps(L);renderCharts(L);renderFila(L);renderCons()}
+function render(){const L=filtered();renderKpis(L);renderResps(L);renderProj(L);renderCharts(L);renderFila(L);renderCons()}
 const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
 
 function renderKpis(L){
@@ -110,6 +110,7 @@ function renderResps(L){
     return `<div class="rc"><div class="rc-h"><b>${esc(mcs)}</b><small>${esc(g.k)} · ${g.rows.length} matr.</small></div><div class="rc-b">
       ${lines||'<div class="empty" style="padding:6px">Nada a acionar neste filtro</div>'}
       <div class="rc-p"><div>A acionar: <b style="color:var(--preto)">${acc.length}</b> · saldo ${brk(sum(acc,r=>r.s))}</div>
+      <div class="rc-pj" title="Projeção do mês = média arrecadada nos 3 meses anteriores">Média 3 meses (${projMs().map(i=>MESES[i].toLowerCase()).join('–')}) = projeção ${MESES[mIx()].toLowerCase()}: <b>${brk(sum(g.rows,m3))}</b> · já entrou ${brk(sum(g.rows,aM))} <span>(${pct(sum(g.rows,m3)?sum(g.rows,aM)/sum(g.rows,m3):0)})</span></div>
       ${acc.length?`<div class="trk">${trk}</div><div>${STS.filter(s=>cnt[s]).map(s=>`<button type="button" class="stb ac s-${s.split(' ')[0]}" data-sresp="${esc(g.k)}" data-st="${s}" title="Ver as matrículas ${s.toLowerCase()}">${s} ${cnt[s]}</button>`).join(' ')}</div>`:''}</div>
       <div class="rc-a"><button class="btn sm or" type="button" data-msg="${esc(g.k)}" title="Só as matrículas pendentes das ações marcadas">Mensagem (${nSel(g)})</button><button class="btn sm ghost" type="button" data-xls="${esc(g.k)}" title="Só as matrículas pendentes das ações marcadas">Excel (${nSel(g)})</button><span class="rc-n">${nSel(g)?'só pendentes':'nada pendente'}</span></div>
     </div></div>`}).join(''):'<div class="empty">Nenhuma matrícula no filtro.</div>';
@@ -307,13 +308,25 @@ function openList(k){
   drawList();if(!dlg.open)dlg.showModal();
 }
 function listRows(){const{base,q,st}=LST;return base.filter(r=>(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q))&&(!st||stOf(r)===st))}
-function drawList(){
-  const R=listRows(),fm=sum(R,r=>fM(r)),am=sum(R,r=>aM(r));
-  $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Faturado no mês</div><div class="v">${brl(fm)}</div></div><div class="ds"><div class="l">Arrecadado no mês</div><div class="v">${brl(am)}</div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div>`;
+const projMs=()=>{const vi=mIx();return [vi-3,vi-2,vi-1].filter(i=>i>=0)};
+const m3=r=>{const ms=projMs();return ms.length?ms.reduce((p,i)=>p+(r.a[i]||0),0)/ms.length:0};
+const pag3=r=>projMs().filter(i=>(r.a[i]||0)>0).length;
+function drawProjList(R){
+  const ms=projMs(),vi=mIx(),pj=sum(R,m3),ja=sum(R,aM),falta=sum(R,r=>Math.max(0,m3(r)-aM(r)));
+  $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Projeção ${MESES[vi].toLowerCase()}</div><div class="v">${brl(pj)}</div></div><div class="ds"><div class="l">Já arrecadado</div><div class="v">${brl(ja)} <small style="font-weight:500;color:var(--muted)">${pct(pj?ja/pj:0)}</small></div></div><div class="ds"><div class="l">Falta</div><div class="v" style="color:var(--laranja-texto)">${brl(falta)}</div></div>`;
   if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
-  $('lTab').innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Ação</th><th>Próx. venc.</th><th class="n">Fat. mês</th><th class="n">Arr. mês</th><th class="n">Diferença</th><th class="n">Saldo</th><th>Acionamento</th></tr></thead><tbody>`+
-   R.map(r=>{const st=stOf(r),d=fM(r)-aM(r);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${dbr(r.pv)} <small style="color:var(--muted)">${esc(r.spv)}</small></td><td class="n">${brl(fM(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="color:${d>0?'var(--a4)':'#1f8a70'}">${brl(d)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
-   `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(fm)}</td><td class="n">${brl(am)}</td><td class="n">${brl(fm-am)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
+  $('lTab').innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Ação</th><th class="n">Pagou em ${ms.map(i=>MESES[i].toLowerCase()).join('/')}</th>${ms.map(i=>`<th class="n">Arr. ${MESES[i].toLowerCase()}</th>`).join('')}<th class="n">Média 3 meses</th><th class="n">Arrecadado ${MESES[vi].toLowerCase()}</th><th class="n">Falta</th><th class="n">Saldo</th><th>Acionamento</th></tr></thead><tbody>`+
+   R.map(r=>{const st=stOf(r),f=Math.max(0,m3(r)-aM(r)),p=pag3(r);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td class="n" style="${p===0?'color:var(--a4);font-weight:600':''}">${p} de ${ms.length}</td>${ms.map(i=>`<td class="n" style="color:var(--muted)">${brl(r.a[i]||0)}</td>`).join('')}<td class="n" style="color:var(--marinho);font-weight:600">${brl(m3(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="${f>0?'color:var(--laranja-texto);font-weight:600':''}">${brl(f)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="tfoot"><td colspan="5">Total (${R.length})</td>${ms.map(i=>`<td class="n">${brl(sum(R,r=>r.a[i]||0))}</td>`).join('')}<td class="n">${brl(pj)}</td><td class="n">${brl(ja)}</td><td class="n">${brl(falta)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
+}
+function drawList(){
+  if(LST&&LST.k&&LST.k.proj){drawProjList(listRows());return}
+  const R=listRows(),fm=sum(R,r=>fM(r)),am=sum(R,r=>aM(r));
+  $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Faturado no mês</div><div class="v">${brl(fm)}</div></div><div class="ds"><div class="l">Arrecadado no mês</div><div class="v">${brl(am)}</div></div><div class="ds"><div class="l">Média 3 meses <small style="text-transform:none;letter-spacing:0">(${projMs().map(i=>MESES[i].toLowerCase()).join('–')}) = projeção ${MESES[mIx()].toLowerCase()}</small></div><div class="v">${brl(sum(R,m3))} <small style="font-weight:500;color:var(--muted)">${pct(sum(R,m3)?am/sum(R,m3):0)} atingido</small></div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div>`;
+  if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
+  $('lTab').innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Macro cluster</th><th>Responsável</th><th>Ação</th><th>Próx. venc.</th><th class="n">Fat. mês</th><th class="n">Arr. mês</th><th class="n">Diferença</th>${projMs().map(i=>`<th class="n">Arr. ${MESES[i].toLowerCase()}</th>`).join('')}<th class="n" title="Média arrecadada nos 3 meses anteriores = projeção do mês">Média 3 meses<br><small style="font-weight:400;text-transform:none">projeção ${MESES[mIx()].toLowerCase()}</small></th><th class="n">Falta</th><th class="n">Saldo</th><th>Acionamento</th></tr></thead><tbody>`+
+   R.map(r=>{const st=stOf(r),d=fM(r)-aM(r),pj=m3(r),fl=Math.max(0,pj-aM(r));return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.mc)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${dbr(r.pv)} <small style="color:var(--muted)">${esc(r.spv)}</small></td><td class="n">${brl(fM(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="color:${d>0?'var(--a4)':'#1f8a70'}">${brl(d)}</td>${projMs().map(i=>`<td class="n" style="color:var(--muted)">${brl(r.a[i]||0)}</td>`).join('')}<td class="n" style="color:var(--marinho);font-weight:600">${brl(pj)}</td><td class="n" style="${fl>0?'color:var(--laranja-texto)':''}">${brl(fl)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="tfoot"><td colspan="6">Total (${R.length})</td><td class="n">${brl(fm)}</td><td class="n">${brl(am)}</td><td class="n">${brl(fm-am)}</td>${projMs().map(i=>`<td class="n">${brl(sum(R,r=>r.a[i]||0))}</td>`).join('')}<td class="n">${brl(sum(R,m3))}</td><td class="n">${brl(sum(R,r=>Math.max(0,m3(r)-aM(r))))}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
 
 /* ---------- desfazer acionamento: apaga o registro, a matrícula volta a Pendente ---------- */
@@ -323,6 +336,30 @@ async function desfazer(ms){
   for(const m of ms){try{if(dbOk)await db.collection('acion').doc(String(m)).delete();delete ACION[m];ok++}catch(e){fail++;if(e&&e.code==='invalid_argument'){canWrite=false;break}}}
   if(!dbOk)lsSet();render();toast(fail?`${ok} desfeitos, ${fail} não foram apagados.`:`${ok} ${ok===1?'acionamento desfeito':'acionamentos desfeitos'}: ${ok===1?'a matrícula voltou':'as matrículas voltaram'} para Pendente.`);
 }
+/* ---------- projeção do mês vigente: média dos 3 meses anteriores ---------- */
+function renderProj(L){
+  const vi=mIx(),y=META.ref.slice(0,4);
+  const ms=[vi-3,vi-2,vi-1].filter(i=>i>=0);
+  if(!ms.length||!L.length){$('tProj').innerHTML='<tbody><tr><td class="empty">Sem meses anteriores suficientes para a média.</td></tr></tbody>';$('lblProj').textContent='';$('projNota').textContent='';return}
+  const nomeM=i=>MESES[i].toLowerCase();
+  $('lblProj').textContent=`Média de ${ms.map(nomeM).join(', ')} · projeção para ${MESES_L[vi]}/${y}`;
+  const g={};L.forEach(r=>{(g[r.mc]??=[]).push(r)});
+  const calc=R=>{
+    const arr=ms.map(i=>sum(R,r=>r.a[i])),fat=ms.map(i=>sum(R,r=>r.f[i])),pag=ms.map(i=>R.filter(r=>(r.a[i]||0)>0).length),fatN=ms.map(i=>R.filter(r=>(r.f[i]||0)>0).length);
+    const k=ms.length,mA=arr.reduce((a,b)=>a+b,0)/k,mF=fat.reduce((a,b)=>a+b,0)/k,mP=pag.reduce((a,b)=>a+b,0)/k,mFn=fatN.reduce((a,b)=>a+b,0)/k;
+    const jaA=sum(R,r=>r.a[vi]),jaP=R.filter(r=>(r.a[vi]||0)>0).length;
+    return {n:R.length,mA,mF,mP,mFn,jaA,jaP,falta:sum(R,r=>Math.max(0,ms.reduce((p,i)=>p+(r.a[i]||0),0)/k-(r.a[vi]||0))),pc:mA?jaA/mA:0,tx:mF?mA/mF:0}};
+  const linhas=Object.keys(g).map(k=>({k,...calc(g[k])})).filter(x=>x.mA>0||x.jaA>0).sort((a,b)=>b.mA-a.mA);
+  const T=calc(L);
+  const cel=x=>`<td class="n">${x.n}</td><td class="n">${Math.round(x.mP).toLocaleString('pt-BR')} <small style="color:var(--muted)">de ${Math.round(x.mFn).toLocaleString('pt-BR')}</small></td><td class="n">${brl(x.mF)}</td><td class="n">${pct(x.tx)}</td>
+    <td class="n"><b style="color:var(--marinho)">${brl(x.mA)}</b></td><td class="n">${brl(x.jaA)} <small style="color:var(--muted)">${x.jaP} pag.</small></td>
+    <td><div class="pj"><i style="width:${Math.min(100,x.pc*100).toFixed(1)}%"></i><span>${pct(x.pc)}</span></div></td><td class="n" style="${x.falta>0?'color:var(--laranja-texto);font-weight:600':''}">${brl(x.falta)}</td>`;
+  $('tProj').innerHTML=`<thead><tr><th>Macro cluster</th><th class="n">Matrículas</th><th class="n">Pagantes/mês (média)</th><th class="n">Faturado médio</th><th class="n">% arrecadado</th><th class="n">Projeção ${nomeM(vi)}<br><small style="font-weight:400;text-transform:none">arrecadação média</small></th><th class="n">Já arrecadado</th><th>Atingido</th><th class="n">Falta</th></tr></thead><tbody>`+
+    linhas.map(x=>`<tr class="rk" tabindex="0" data-mc="${esc(x.k)}"><td>${esc(x.k)}</td>${cel(x)}</tr>`).join('')+
+    `</tbody><tfoot><tr class="tfoot" style="cursor:pointer" tabindex="0"><td>Total</td>${cel(T)}</tr></tfoot>`;
+  $('projNota').innerHTML=`Projeção de ${MESES_L[vi]} = média da arrecadação de ${ms.map(nomeM).join(', ')}. <b>Pagantes</b> = matrículas com algum valor arrecadado no mês (de quantas foram faturadas). Total projetado: <b>${brl(T.mA)}</b> com cerca de <b>${Math.round(T.mP)} pagantes</b>; até agora entraram <b>${brl(T.jaA)}</b> (${pct(T.pc)}) de ${T.jaP} pagantes. Clique num macro cluster (ou no total) para ver as matrículas.`;
+}
+
 /* ---------- consolidado de acionamentos ---------- */
 let vCons='atual',fCons='';
 const diasDe=d=>d?Math.max(0,Math.floor((Date.parse(hoje())-Date.parse(d))/864e5)):null;
@@ -673,6 +710,9 @@ $('kpis').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openList(b.da
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
 $('btnConsXls').onclick=xlsCons;
+function abrirProj(mc){const vi=mIx();openList({t:'Projeção de '+MESES_L[vi]+' · '+(mc||'todos os macro clusters'),sub:'Média arrecadada nos 3 meses anteriores x arrecadado no mês · maior projeção primeiro',f:r=>!mc||r.mc===mc,o:(a,b)=>m3(b)-m3(a),lvl:'#123A7A',proj:true})}
+$('tProj').onclick=e=>{const tr=e.target.closest('tr[data-mc],tfoot tr');if(!tr)return;abrirProj(tr.dataset.mc||'')};
+$('tProj').onkeydown=e=>{const tr=e.target.closest('tr[data-mc]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirProj(tr.dataset.mc)}};
 $('btnImp').onclick=()=>$('inImp').click();
 $('inImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou.');if(!ROWS.length)throw new Error('Carregue a base antes de importar o retorno.');
