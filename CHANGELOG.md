@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.0 — 10/12/2026
+
+- Painel Leste: a tabela e o Excel do **Consolidado de acionamentos** ganham a arrecadação de cada um dos 3 meses anteriores, a **Média 3 meses** (projeção do mês vigente), o arrecadado no mês e quanto **falta**.
+
 ## 2.7.0 — 10/12/2026
 
 - Painel Leste: as caixas de **Quem acionar** mostram a projeção do mês vigente (média arrecadada nos 3 meses anteriores) e quanto já entrou; as listas de matrículas ganham a arrecadação de cada um dos 3 meses, a **Média 3 meses** (= projeção), **Falta** e o indicador de % atingido.
