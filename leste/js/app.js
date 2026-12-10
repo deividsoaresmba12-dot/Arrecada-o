@@ -386,6 +386,78 @@ async function xlsCons(){
   baixarArq(fn,new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})));
 }
 
+/* ---------- importar retorno: o mesmo Excel baixado no painel, preenchido pelo responsável ---------- */
+let IMP=null;
+const nh=x=>String(x??'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');
+function dataISO(v){
+  if(v==null||v==='')return '';
+  if(typeof v==='number'&&isFinite(v)&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.toISOString().slice(0,10)}
+  if(v&&typeof v.getTime==='function'&&!isNaN(v.getTime())){const d=new Date(v.getTime()+12*36e5);return d.toISOString().slice(0,10)}
+  const t=String(v).trim();let m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m){let y=+m[3];if(y<100)y+=2000;const dd=String(+m[1]).padStart(2,'0'),mm=String(+m[2]).padStart(2,'0');if(+mm>=1&&+mm<=12&&+dd>=1&&+dd<=31)return `${y}-${mm}-${dd}`}
+  m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+const COLS_IMP={m:['matricula','num_ligacao'],da:['data do acionamento','data acionamento'],obs:['o que foi feito'],dr:['data do retorno','data retorno'],ret:['retorno do acionamento','retorno'],prev:['previsao de pagamento','prev. pagto','previsao pagamento'],st:['status acionamento','status'],canal:['canal'],qm:['acionado (quem recebeu)','quem recebeu']};
+function lerRetorno(wb){
+  const out=[],avisos=[];let achou=false;
+  for(const nome of wb.SheetNames){
+    const A=XLSX.utils.sheet_to_json(wb.Sheets[nome],{header:1,raw:true,defval:null});
+    const hi=A.findIndex(r=>r&&r.some(c=>COLS_IMP.m.includes(nh(c))));if(hi<0)continue;achou=true;
+    const H=A[hi].map(nh),ix={};for(const [k,ns] of Object.entries(COLS_IMP)){const i=H.findIndex(h=>ns.includes(h));if(i>=0)ix[k]=i}
+    if(ix.m==null)continue;
+    A.slice(hi+1).forEach((r,j)=>{if(!r)return;const m=+String(r[ix.m]??'').replace(/\D/g,'');if(!m)return;
+      const v={};for(const k of ['obs','ret','canal','qm']){if(ix[k]!=null){const x=String(r[ix[k]]??'').trim();if(x&&x!=='—')v[k]=x}}
+      for(const k of ['da','dr','prev']){if(ix[k]!=null){const x=dataISO(r[ix[k]]);if(x===null)avisos.push(`Linha ${hi+j+2}: data "${r[ix[k]]}" não reconhecida (${k==='da'?'acionamento':k==='dr'?'retorno':'previsão'}).`);else if(x)v[k]=x}}
+      if(ix.st!=null){const x=STS.find(s=>nh(s)===nh(r[ix.st]));if(x)v.st=x}
+      out.push({m,v,linha:hi+j+2})});
+  }
+  if(!achou)throw new Error('Não encontrei a coluna "Matrícula" no arquivo.');
+  return {linhas:out,avisos};
+}
+function planoRetorno(lin){
+  const byM=Object.fromEntries(ROWS.map(r=>[r.m,r]));const plano=[],fora=[],igual=[];
+  for(const {m,v} of lin){const r=byM[m];if(!r){fora.push(m);continue}
+    const old=ACION[m]||{},novo={st:old.st||'',da:old.da||'',canal:old.canal||'',qm:old.qm||'',obs:old.obs||'',dr:old.dr||'',prev:old.prev||'',ret:old.ret||''};
+    const mud=[];for(const k of ['da','obs','dr','ret','prev','canal','qm','st']){if(v[k]!=null&&v[k]!==novo[k]){novo[k]=v[k];mud.push(k)}}
+    if(v.ret&&!v.dr&&!novo.dr){novo.dr=hoje();mud.push('dr')}
+    if(!v.st&&novo.da&&(!novo.st||novo.st==='Pendente')){novo.st='Acionado';if(!mud.includes('st'))mud.push('st')}
+    if(!mud.length){igual.push(m);continue}
+    plano.push({r,old,novo,mud});
+  }
+  return {plano,fora,igual};
+}
+const ROT={da:'Data acion.',obs:'O que foi feito',dr:'Data retorno',ret:'Retorno',prev:'Prev. pagto',canal:'Canal',qm:'Acionado',st:'Status'};
+function abrirImport(arqNome,lidos){
+  const {plano,fora,igual}=planoRetorno(lidos.linhas);IMP={plano,arqNome};
+  cur=null;const dlg=$('dlg');dlg.style.setProperty('--lvl','#1f8a70');
+  $('dTit').textContent='Importar retorno · '+arqNome;
+  $('dSub').textContent=`${plano.length} matrículas com informação nova · ${igual.length} sem mudança${fora.length?' · '+fora.length+' não estão na base do painel':''}`;
+  const val=(k,x)=>['da','dr','prev'].includes(k)?dbr(x):esc(x||'—');
+  $('dBody').innerHTML=`<div class="mconf"><div><b>Confira antes de gravar</b><span>Só os campos preenchidos no arquivo entram; campo vazio no arquivo não apaga o que já está no painel. Quem tem data de acionamento passa para <b>Acionado</b>.</span></div>
+   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="iConf" type="button" style="background:#1f8a70;border-color:#1f8a70" ${plano.length&&canWrite?'':'disabled'}>✓ Gravar ${plano.length} retornos</button><span id="iMsg" style="font-size:12.5px;color:var(--muted)">${canWrite?'':'Você só tem acesso de leitura.'}</span></div></div>
+   ${lidos.avisos.length?`<div class="cl-obs" style="display:block"><b>Atenção:</b> ${lidos.avisos.slice(0,8).map(esc).join(' · ')}</div>`:''}
+   ${fora.length?`<div class="cl-obs" style="display:block">Não encontradas na base do painel: ${fora.slice(0,20).join(', ')}${fora.length>20?'…':''}</div>`:''}
+   <div class="panel" style="padding:0"><div class="tw" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Status</th><th>Data acion.</th><th>O que foi feito</th><th>Data retorno</th><th>Retorno</th><th>Prev. pagto</th></tr></thead><tbody>
+   ${plano.map(p=>{const c=k=>`<td class="${k==='obs'||k==='ret'?'ob':''}" title="${esc(p.novo[k])}" style="${p.mud.includes(k)?'background:#e7f6ef;font-weight:600':''}">${val(k,p.novo[k])}</td>`;
+     return `<tr><td>${p.r.m}</td><td class="name" title="${esc(p.r.n)}">${esc(p.r.n)}</td><td>${esc(p.r.resp)}</td>${c('st')}${c('da')}${c('obs')}${c('dr')}${c('ret')}${c('prev')}</tr>`}).join('')||'<tr><td class="empty" colspan="9">Nada novo para gravar.</td></tr>'}
+   </tbody></table></div></div><p class="dnote" style="margin:0">Em verde, o que muda. Depois de gravar, os registros aparecem no Consolidado de acionamentos e no histórico de cada matrícula.</p>`;
+  $('iConf').onclick=gravarRetorno;
+  if(!dlg.open)dlg.showModal();
+}
+async function gravarRetorno(){
+  if(!IMP)return;const b=$('iConf'),msg=$('iMsg');b.disabled=true;let ok=0,fail=0;const at=Date.now();
+  for(const p of IMP.plano){
+    const v={...p.novo};const doc={m:p.r.m,...v,by:uid||'',at,h:[...(p.old.h||[]),{...v,by:uid||'',at,imp:IMP.arqNome}].slice(-15)};
+    msg.textContent=`Gravando ${ok+fail+1} de ${IMP.plano.length}…`;
+    try{if(dbOk)await db.collection('acion').doc(String(p.r.m)).set(doc);ACION[p.r.m]=doc;ok++}
+    catch(e){fail++;if(e&&e.code==='invalid_argument'){canWrite=false;break}}
+  }
+  if(!dbOk)lsSet();
+  msg.textContent=fail?`${ok} gravados, ${fail} não salvaram.`:`${ok} retornos gravados.`;b.textContent='✓ Retornos gravados';
+  toast(`${ok} retornos importados de ${IMP.arqNome}`);render();
+}
+
 /* ---------- mensagem e Excel ---------- */
 /* macro clusters tratados em ação de campo com a fiscalização */
 const MC_CAMPO=/massivo|social|sem macro/i;
@@ -598,6 +670,11 @@ $('kpis').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openList(b.da
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
 $('btnConsXls').onclick=xlsCons;
+$('btnImp').onclick=()=>$('inImp').click();
+$('inImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou.');if(!ROWS.length)throw new Error('Carregue a base antes de importar o retorno.');
+    const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellDates:true});abrirImport(f.name,lerRetorno(wb))}
+  catch(err){toast(err.message||'Não consegui ler o arquivo.')}};
 $('btnAuto').onclick=regAuto;
 $('tCons').onclick=e=>{const tr=e.target.closest('tr.rk');if(tr){if(LST)LST.back=false;openDet(tr.dataset.m)}};
 $('tCons').onkeydown=e=>{const tr=e.target.closest('tr.rk');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDet(tr.dataset.m)}};

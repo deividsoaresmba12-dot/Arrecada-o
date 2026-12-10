@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.4.3** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.5.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -92,7 +92,7 @@ Minha pasta/
 
 Um acionamento registrado por engano é apagado com **Desfazer acionamento** (no detalhe da matrícula ou na lista de Acionado da caixa); a matrícula volta para Pendente.
 
-Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado.
+Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
 
 ## Estrutura esperada da pasta de dados — Interior Lagos
 

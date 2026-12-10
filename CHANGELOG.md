@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.0 — 10/12/2026
+
+- Painel Leste: botão **Importar retorno (Excel)** no Consolidado de acionamentos. Lê o mesmo Excel baixado no painel, preenchido pelo responsável (Data do acionamento, O que foi feito, Data do retorno, Retorno do acionamento, Previsão de pagamento), mostra o que muda e grava. Campo vazio no arquivo não apaga o que já está registrado; quem tem data de acionamento passa para Acionado. Aceita datas como data do Excel ou texto dd/mm/aaaa.
+
 ## 2.4.3 — 04/12/2026
 
 - Painel Leste: o arquivo gerado por **Baixar painel com números (HTML)** passa a levar os **registros de acionamento** (status, datas, canal, retorno e previsão de pagamento). Antes ele saía só com os números da planilha, e o Consolidado de acionamentos ficava vazio.
