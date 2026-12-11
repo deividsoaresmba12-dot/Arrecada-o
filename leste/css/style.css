@@ -160,4 +160,4 @@ pre.msg{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border
 .sheet.vazio #secVazio{display:block}
 #secVazio h2{margin:0 0 8px;color:var(--marinho);font-size:20px}
 #secVazio p{margin:4px auto;max-width:640px;color:var(--muted)}
-.retrato #btnPasta,.retrato #btnArquivo{display:none}
+.retrato #btnPasta,.retrato #btnArquivo,.retrato #btnReabrir{display:none}

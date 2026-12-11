@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.0 — 11/12/2026
+
+- Painel Leste: o painel **lembra a pasta conectada** neste navegador (só a referência, no IndexedDB, como no Interior Lagos). Nas próximas visitas ele abre sozinho, quando o navegador já liberou a leitura, ou mostra o botão **Reabrir pasta** para liberar com um clique. O botão Conectar pasta passa a se chamar **Trocar pasta** quando há uma pasta lembrada.
+
 ## 2.8.0 — 10/12/2026
 
 - Painel Leste: a tabela e o Excel do **Consolidado de acionamentos** ganham a arrecadação de cada um dos 3 meses anteriores, a **Média 3 meses** (projeção do mês vigente), o arrecadado no mês e quanto **falta**.

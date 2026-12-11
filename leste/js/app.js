@@ -648,12 +648,27 @@ window.carregarArquivos=carregarArquivos;
 const deArquivos=(list,rot)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,get:async()=>f}));
 async function abrir(cands,origem){try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou. Verifique a internet.');$('srcStatus').textContent='Lendo a planilha…';const r=await carregarArquivos(cands,origem);toast(r.linhas+' matrículas carregadas de '+r.arquivo)}catch(err){status();toast(err.message||'Não consegui ler a planilha.')}}
 async function* walk(dir,depth,path){for await(const [name,h] of dir.entries()){if(name.startsWith('.'))continue;if(h.kind==='directory'){if(depth<6)yield* walk(h,depth+1,path+name+'/')}else if(/\.(xlsx|xlsm|xls)$/i.test(name)&&!name.startsWith('~$'))yield {name,path:path+name,get:()=>h.getFile()}}}
+/* a pasta escolhida fica lembrada neste navegador (só a referência, no IndexedDB; nenhum dado) */
+const idb={
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('gc10k_leste',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async get(k){try{const d=await this.open();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}},
+  async set(k,v){try{const d=await this.open();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+};
+let PASTA=null;
+function botoesPasta(pendente){$('btnReabrir').hidden=!pendente;if(pendente)$('btnReabrir').textContent='Reabrir pasta "'+PASTA.name+'"';$('btnPasta').textContent=PASTA?'Trocar pasta':'Conectar pasta'}
+async function lerPastaH(h){const c=[];try{for await(const x of walk(h,0,''))c.push(x)}catch(e){}await abrir(c,{rotulo:'Pasta '+h.name,nome:h.name});botoesPasta(false)}
 $('btnPasta').onclick=async()=>{
   if(!window.showDirectoryPicker){$('inDir').click();return}
   let dir;try{dir=await window.showDirectoryPicker({id:'gc10k_leste',mode:'read'})}catch(e){if(e.name!=='AbortError')$('inDir').click();return}
-  const c=[];try{for await(const x of walk(dir,0,''))c.push(x)}catch(e){}
-  abrir(c,{rotulo:'Pasta '+dir.name,nome:dir.name});
+  PASTA=dir;await idb.set('pasta',dir);lerPastaH(dir);
 };
+$('btnReabrir').onclick=async()=>{if(!PASTA)return;try{if(await PASTA.requestPermission({mode:'read'})!=='granted'){toast('O navegador não liberou a leitura da pasta.');return}}catch(e){toast('Não foi possível acessar a pasta. Use Conectar pasta.');return}lerPastaH(PASTA)};
+async function autoPasta(){
+  if(/[?&]gerador=1(&|$)/.test(location.search))return;
+  const h=await idb.get('pasta');if(!h||!h.queryPermission)return;PASTA=h;
+  try{if(await h.queryPermission({mode:'read'})==='granted'){lerPastaH(h);return}}catch(e){PASTA=null;return}
+  botoesPasta(true);$('srcStatus').innerHTML='<span class="dot warn"></span>Última pasta: <b>'+esc(h.name)+'</b> · clique em <b>Reabrir pasta</b> para o navegador liberar a leitura.';
+}
 $('inDir').onchange=e=>{const fl=e.target.files;if(!fl.length)return;const raiz=(fl[0].webkitRelativePath||'').split('/')[0]||'pasta';abrir(deArquivos(fl),{rotulo:'Pasta '+raiz,nome:raiz});e.target.value=''};
 $('btnArquivo').onclick=()=>$('inFile').click();
 $('inFile').onchange=e=>{const fl=e.target.files;if(!fl.length)return;abrir(deArquivos(fl),{rotulo:'Arquivo',nome:fl[0].name});e.target.value=''};
@@ -738,7 +753,7 @@ $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 
 /* ---------- carga ---------- */
 /* retrato: os acionamentos vêm embutidos no arquivo; o que for registrado depois fica só neste navegador, separado do painel online */
-if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;LSKEY='acionGC10k_retrato_'+(D.meta.retrato||'');ACION=lsHas()?lsGet():(D.acion||{});ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else{ACION=lsGet();status()}
+if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;LSKEY='acionGC10k_retrato_'+(D.meta.retrato||'');ACION=lsHas()?lsGet():(D.acion||{});ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else{ACION=lsGet();status();autoPasta()}
 (async()=>{
   if(!window.claude||!window.claude.use)return;
   try{downloads=await claude.use('downloads')}catch(e){}

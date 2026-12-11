@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.8.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.9.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -132,5 +132,5 @@ docs/                    documentação
 ## Privacidade
 
 - Nenhum dado de clientes fica no repositório. O `.gitignore` bloqueia planilhas (`*.xlsx`, `*.xls`, `*.csv`) e pastas de dados.
-- Interior Lagos não usa `localStorage`/`sessionStorage`. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. O IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
+- Interior Lagos não usa `localStorage`/`sessionStorage`. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior Lagos e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
 - Bibliotecas carregadas do cdnjs com versão fixa e verificação de integridade (SRI).
