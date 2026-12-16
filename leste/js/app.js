@@ -416,8 +416,7 @@ function renderCons(){
    <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
    <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
    <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
-   <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>
-   <div class="cs"><span>Prev. pagamento</span><b>${prev.length}</b><small>${brk(sal(prev))}</small></div>`;
+   <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>`;
   $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
   const I=consItems(L);
   $('lblCons').textContent=fCons==='pend'?`${I.length} matrículas a acionar ainda sem acionamento · da ação mais grave para a mais leve`:`${I.length} ${vCons==='atual'?'matrículas':'registros'} · ordenado pela data do acionamento`;

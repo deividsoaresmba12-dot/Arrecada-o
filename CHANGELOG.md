@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.1 — 16/12/2026
+
+- Painel Leste: sai a etiqueta **Prev. pagamento** do Consolidado de acionamentos (a data e o detalhe da previsão continuam na tabela e no Excel).
+
 ## 2.10.0 — 16/12/2026
 
 - Painel Leste: barra **Meta recuperável no mês x recuperado** abaixo de Arrecadação x Faturamento. A meta é o saldo vencido das matrículas em **Cobrança direta** e **Análise interna** somado ao que elas já arrecadaram no mês (para a meta não encolher quando pagam); o recuperado é o arrecadado no mês por essas matrículas, até a data do último pagamento da base. Mostra % atingido, quantas já pagaram e quanto falta; clicar abre a lista das matrículas.
