@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.12.0 — 16/12/2026
+
+- Painel Interior: a **meta recuperável do mês** passa a ser automática (sai o botão "Definir meta com esta base"). Toda matrícula com saldo vencido no mês entra na meta; se outra vencer numa base mais nova, entra também, e quem paga continua na meta.
+- Por matrícula: **recuperado** = arrecadado no mês depois que ela entrou na meta; **meta** = saldo vencido de hoje + recuperado; **falta** = saldo vencido de hoje. O % sobe conforme a arrecadação entra e se ajusta quando o vencido cresce.
+- A lista de quem entrou no mês (com a data de entrada) fica no navegador e vai junto no retrato HTML; mês novo começa uma meta nova. A lista da meta mostra "Entrou em" e "Vencido ao entrar".
+- Conferido com as bases de 23/10, 27/10 e 28/10: 0,0% → 47,7% → 43,2% (R$ 33.114,44 de R$ 76.570,60; a Princesa de Comestíveis venceu e entrou em 28/10).
+
 ## 2.11.0 — 16/12/2026
 
 - Painel Interior: barra **Meta recuperável no mês x recuperado até DD/MM** abaixo de Arrec x Fat. acumulado, no modelo da do Leste. No início do mês, o botão **Definir meta com esta base** guarda como meta as matrículas com saldo vencido (valor do vencido e o arrecadado do mês naquele momento). A cada base nova, o recuperado é o que essas matrículas pagaram no mês depois da definição, limitado à meta de cada uma; mostra % atingido, quantas já pagaram e quanto falta. Clicar abre a lista (Recuperada, Parcial, Sem pagamento) com meta, recuperado, falta e vencido hoje.
