@@ -1,5 +1,5 @@
 /*!
- * Top GC Interior Lagos — interface
+ * Top GC Interior — interface
  * Abre vazio. Os dados vêm de uma pasta local escolhida pelo usuário e são processados só no navegador.
  * Nenhum dado é enviado para servidor e nenhum dado é salvo no navegador (só a referência da última pasta).
  * Cálculos em js/calculos.js.
@@ -194,6 +194,68 @@ function kpisVazio(){
   </div>`;
   return {F:0,A:0,S:0,fm:0,am:0,p:0};
 }
+/* ---------- meta recuperável do mês ----------
+   Meta = saldo vencido das matrículas no momento em que a meta foi definida (botão "Definir meta com esta base").
+   Recuperado = arrecadação dessas matrículas no mês da meta depois dessa data
+   (arrecadado do mês agora – arrecadado do mês na definição), limitado à meta de cada matrícula.
+   A meta fica guardada neste navegador; o retrato HTML leva a meta junto. */
+const META_KEY='topgc_interior_meta_rec';
+function metaAtual(){try{const s=localStorage.getItem(META_KEY); if(s) return {...JSON.parse(s),local:true};}catch(e){} return (META&&META.metaRec)||null;}
+function metaLinhas(rows){
+  const mr=metaAtual(); if(!mr||!DS_ATUAL) return null;
+  const im=(DS_ATUAL.months||[]).indexOf(mr.mes), byM=new Map(DS_ATUAL.rows.map(d=>[d.m,d])), vis=new Map(rows.map(d=>[d.m,d]));
+  const it=mr.itens.filter(x=>vis.has(x.m)).map(x=>{const o=byM.get(x.m)||{}, d=vis.get(x.m), an=im>=0&&o.a?(o.a[im]||0):0;
+    const rec=Math.max(0,Math.min(x.v,an-(x.a0||0))); return {...x,n:o.n||'',c:o.c||'',cl:o.cl||'',pr:d.pr,svNow:d.sv??null,an,rec:Math.round(rec*100)/100,falta:Math.round((x.v-rec)*100)/100};});
+  return {mr,it,im,meta:sum(it.map(x=>x.v)),rec:sum(it.map(x=>x.rec)),pag:it.filter(x=>x.rec>0).length};
+}
+function metaBar(rows){
+  const b=$('btnMetaPub'); if(b) b.hidden=!metaAtual()?.local;
+  const g=metaLinhas(rows);
+  if(!g) return `<div class="mr-box vazio"><div class="mr-head"><span class="mr-l">META RECUPERÁVEL NO MÊS x RECUPERADO</span></div><div class="mr-foot">Meta do mês ainda não definida. No início do mês, carregue a base e clique em <b>Definir meta com esta base</b>: as matrículas com saldo vencido passam a ser a meta, e as próximas bases mostram quanto já foi recuperado.</div></div>`;
+  const {mr,it,meta,rec,pag,im}=g, p=meta?rec/meta:0, ate=(META.ultPag||'').slice(0,5)||'—';
+  const mesC=`${NOMES_MES[+mr.mes.slice(5)-1]}/${mr.mes.slice(2,4)}`;
+  const fmt=v=>v>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi':'R$ '+(v/1e3).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mil';
+  return `<div class="mr-box click" role="button" tabindex="0" aria-haspopup="dialog" data-open="meta" title="Ver as matrículas da meta">
+    <div class="mr-head"><span class="mr-l">META RECUPERÁVEL NO MÊS x RECUPERADO ATÉ ${ate} <small>· ${mesC}</small></span><span class="mr-v" title="Recuperado ${R(rec)} de ${R(meta)}">${fmt(rec)} de ${fmt(meta)} <b>${P(p)}</b></span></div>
+    <div class="mr-track" role="img" aria-label="Recuperado ${P(p)} da meta"><i style="width:${Math.min(100,p*100)}%"></i></div>
+    <div class="mr-foot">${N(it.length)} matrículas com saldo vencido em ${esc(mr.data)} · <b>${N(pag)}</b> já pagaram · falta <b>${R(Math.max(0,meta-rec))}</b>${im<0?' · <b>a base atual não tem a arrecadação desse mês</b>':''} · ver matrículas ›</div>
+  </div>`;
+}
+function abrirMeta(){
+  if(VAZIO) return; const g=metaLinhas(filtered()); if(!g) return;
+  dMode='meta'; dSt=''; $('dBusca').value=''; dRows=g.it.sort((a,b)=>b.falta-a.falta||b.v-a.v);
+  const dlg=$('dlg'); dlg.style.setProperty('--lvl','#1BA39C');
+  $('dTit').textContent=`Meta recuperável · ${N(dRows.length)} matrículas`;
+  $('dSub').innerHTML=`Saldo vencido em ${esc(g.mr.data)} (${esc(g.mr.fonte||'')}) x arrecadado no mês até ${esc(META.ultPag||'—')}`;
+  const st=[['Meta (vencido na definição)',R(g.meta)],['Recuperado',R(g.rec)],['% recuperado',P(g.meta?g.rec/g.meta:NaN)],['Falta',R(Math.max(0,g.meta-g.rec))],
+    ['Matrículas na meta',N(dRows.length)],['Já pagaram',N(g.pag)],['Sem pagamento',N(dRows.length-g.pag)],['Vencido hoje',R(sum(dRows.map(x=>x.svNow||0)))]];
+  $('dStats').innerHTML=st.map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  const n1=dRows.filter(x=>x.rec>=x.v-0.01).length, n2=dRows.filter(x=>x.rec>0&&x.rec<x.v-0.01).length, n3=dRows.filter(x=>x.rec<=0).length;
+  $('dChips').innerHTML=`<button type="button" class="chip on" data-k="">Todas (${dRows.length})</button>`+[['ok','Recuperada',n1],['par','Parcial',n2],['nao','Sem pagamento',n3]].filter(x=>x[2]).map(([k,t,n])=>`<button type="button" class="chip" data-k="${k}">${t} (${n})</button>`).join('');
+  $('dNote').innerHTML=`<b>Meta:</b> saldo vencido de cada matrícula quando a meta foi definida. <b>Recuperado:</b> arrecadação da matrícula no mês da meta depois dessa data, limitada ao valor da meta. <b>Vencido hoje:</b> saldo vencido na base atual.`;
+  dTabela();
+  if(!dlg.open){ try{dlg.showModal();}catch(e){dlg.setAttribute('open','');} }
+  dlg.scrollTop=0; $('dTabWrap').scrollTop=0;
+}
+function metaTabela(){
+  const q=$('dBusca').value.trim().toLowerCase(), sk=x=>x.rec>=x.v-0.01?'ok':x.rec>0?'par':'nao';
+  const rows=dRows.filter(x=>(!dSt||sk(x)===dSt)&&(!q||String(x.m).includes(q)||x.n.toLowerCase().includes(q)));
+  const el=$('dTab'); if(!rows.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula com esse filtro.</td></tr></tbody>';return;}
+  const tx={ok:['s-acima','Recuperada'],par:['s-parcial','Parcial'],nao:['s-zero','Sem pagamento']};
+  el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Situação</th><th class="n">Meta (vencido)</th><th class="n">Recuperado</th><th class="n">Falta</th><th class="n">% recuperado</th><th class="n">Vencido hoje</th><th>Prioridade</th><th>Município</th><th>Classificação</th></tr></thead><tbody>`+
+   rows.map(x=>{const k=sk(x);return `<tr><td class="mono">${x.m}</td><td class="name" title="${esc(x.n)}">${esc(x.n)}</td><td><span class="sa ${tx[k][0]}">${tx[k][1]}</span></td><td class="n">${R(x.v)}</td><td class="n"><b>${R(x.rec)}</b></td><td class="n">${R(x.falta)}</td><td class="n">${P(x.v?x.rec/x.v:NaN)}</td><td class="n">${x.svNow==null?'—':R(x.svNow)}</td><td>${x.pr?`<span class="pill p-${x.pr}">${x.pr}</span>`:'—'}</td><td>${esc(x.c)}</td><td>${esc(x.cl)}</td></tr>`;}).join('')+
+   `</tbody><tfoot><tr><td colspan="3">Total (${rows.length})</td><td class="n">${R(sum(rows.map(x=>x.v)))}</td><td class="n">${R(sum(rows.map(x=>x.rec)))}</td><td class="n">${R(sum(rows.map(x=>x.falta)))}</td><td class="n">${P(sum(rows.map(x=>x.v))?sum(rows.map(x=>x.rec))/sum(rows.map(x=>x.v)):NaN)}</td><td class="n">${R(sum(rows.map(x=>x.svNow||0)))}</td><td colspan="3"></td></tr></tfoot>`;
+}
+function definirMeta(){
+  if(VAZIO||!DS_ATUAL){toast('Carregue uma base antes de definir a meta.');return;}
+  const im=DS_ATUAL.months.length-1, mes=DS_ATUAL.months[im];
+  const itens=DS_ATUAL.rows.filter(d=>(d.tv??0)>0).map(d=>({m:d.m,v:d.tv,a0:d.a[im]||0})).sort((a,b)=>b.v-a.v);
+  const mr={mes,data:META.ultPag||dtBR(new Date()),fonte:META.file||'',itens};
+  try{localStorage.setItem(META_KEY,JSON.stringify(mr)); toast(`Meta definida: ${itens.length} matrículas, ${R(sum(itens.map(x=>x.v)))}.`);}catch(e){toast('Não foi possível guardar a meta neste navegador.');}
+  render();
+}
+function limparMeta(){try{localStorage.removeItem(META_KEY);}catch(e){} toast('Meta guardada neste navegador removida.'); render();}
+
 function kpis(rows){
   if(VAZIO) return kpisVazio();
   const F=sum(rows.map(d=>d.F)),A=sum(rows.map(d=>d.A)),S=sum(rows.map(d=>d.s)),fm=sum(rows.map(d=>d.fm)),am=sum(rows.map(d=>d.am));
@@ -209,6 +271,7 @@ function kpis(rows){
     <div class="kb-head"><span class="kb-l">ARREC x FAT. ACUMULADO <small>· ${PERIODO}</small></span><span class="kb-v" title="Arrecadado ${R(A)} de faturado ${R(F)}">${mi(A)} de ${mi(F)} · <b>${P(p)}</b></span></div>
     <div class="kb-wrap" tabindex="0" data-tip="Arrecadado ${R(A)} de ${R(F)} faturado · faltam ${R(Math.max(0,F-A))} para 100%"><div class="kb-track kb-acc" role="img" aria-label="Arrecadado acumulado ${P(p)} do faturado"><i class="m2" style="width:${Math.min(100,p*100)}%"></i></div></div>
   </div>
+  ${metaBar(rows)}
   <div class="kb-cards">
     <div class="kb-card fat"><div class="lbl">Faturado do mês · ${mesLbl}</div><div class="val">${R(fm)}</div><div class="note">${nFat} de ${rows.length} matrículas faturadas${PARCIAL?' · mês parcial':''}</div></div>
     <div class="kb-card arr"><div class="lbl">Arrecadado do mês · ${mesLbl}</div><div class="val">${R(am)}</div><div class="note"><b>${P(pm)}</b> do faturado do mês${pm>1?' · inclui faturas anteriores e parcelamentos':''}</div></div>
@@ -266,7 +329,7 @@ function prio(rows){
 }
 function resumo(rows,k){
   const ul=$('resumo');
-  if(VAZIO){ul.innerHTML=`<li>${MSG_VAZIO} Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC do Interior Lagos. Os dados são lidos só neste navegador.</li>`;return;}
+  if(VAZIO){ul.innerHTML=`<li>${MSG_VAZIO} Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC do Interior. Os dados são lidos só neste navegador.</li>`;return;}
   if(!rows.length){ul.innerHTML='<li>Nenhuma matrícula no filtro selecionado.</li>';return;}
   const cr=rows.filter(d=>d.pr==='CRÍTICA'), sc=sum(cr.map(d=>d.s));
   const zero=rows.filter(d=>d.A===0&&d.F>0);
@@ -377,6 +440,7 @@ function abrirPrio(p,cl,mc,ven){
 }
 function dTabela(){
   if(dMode==='cad') return cadTabela();
+  if(dMode==='meta') return metaTabela();
   const q=$('dBusca').value.trim().toLowerCase();
   const rows=dRows.filter(d=>(!dSt||d.st.k===dSt)&&(!q||String(d.m).includes(q)||d.n.toLowerCase().includes(q)));
   const el=$('dTab');
@@ -391,11 +455,13 @@ function dTabela(){
 $('dClose').addEventListener('click',()=>{const g=$('dlg');g.close?g.close():g.removeAttribute('open');});
 $('dlg').addEventListener('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close();}});
 $('dBusca').addEventListener('input',dTabela);
+$('btnMeta').addEventListener('click',definirMeta);
+$('btnMetaPub').addEventListener('click',limparMeta);
 $('dChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;dSt=b.dataset.k;[...$('dChips').children].forEach(c=>c.classList.toggle('on',c===b));dTabela();});
 $('cad').addEventListener('click',e=>{const c=e.target.closest('.pc[data-k]');if(c)abrirCad(c.dataset.k);});
 $('cad').addEventListener('keydown',e=>{const c=e.target.closest('.pc[data-k]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCad(c.dataset.k);}});
-$('kpis').addEventListener('click',e=>{const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);return;} if(e.target.closest('[data-open="cad"]'))abrirCad(''); else if(e.target.closest('[data-open="ven"]'))abrirPrio(null,null,null,true);});
-$('kpis').addEventListener('keydown',e=>{if(e.target.closest('.dl'))return; const k=e.target.closest('[data-open]'); if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); k.dataset.open==='ven'?abrirPrio(null,null,null,true):abrirCad('');}});
+$('kpis').addEventListener('click',e=>{const b=e.target.closest('.dl');if(b){e.stopPropagation();exportPrio(b.dataset.dl,b);return;} if(e.target.closest('[data-open="meta"]'))abrirMeta(); else if(e.target.closest('[data-open="cad"]'))abrirCad(''); else if(e.target.closest('[data-open="ven"]'))abrirPrio(null,null,null,true);});
+$('kpis').addEventListener('keydown',e=>{if(e.target.closest('.dl'))return; const k=e.target.closest('[data-open]'); if(k&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); k.dataset.open==='ven'?abrirPrio(null,null,null,true):k.dataset.open==='meta'?abrirMeta():abrirCad('');}});
 $('segPareto').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;PARETO_M=b.dataset.m;[...$('segPareto').children].forEach(x=>x.classList.toggle('on',x===b));charts(filtered());});
 const abrirGrupo=k=>CLS_DIM==='mc'?abrirPrio(null,null,k):abrirPrio(null,k);
 $('tCls').addEventListener('click',e=>{const r=e.target.closest('tr.rclick');if(r)abrirGrupo(r.dataset.cl);});
@@ -448,14 +514,14 @@ function exportPrio(p,btn){
   cols.forEach((c,j)=>{if(!c[2])return;for(let i=1;i<=rows.length;i++){const ref=XLSX.utils.encode_cell({r:i,c:j});if(ws[ref]&&typeof ws[ref].v==='number')ws[ref].z=c[2];}});
   ws['!cols']=cols.map(c=>({wch:c[3]})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cols.length-1}})};
   ws['!freeze']={xSplit:2,ySplit:1};
-  const info=[[ven?'Top GC Interior Lagos – Matrículas com saldo vencido':'Top GC Interior Lagos – Prioridade '+p],[],['Critério',ven?'Saldo vencido maior que zero, do maior para o menor':CRIT[p]],['Ação sugerida',ven?'Ver a coluna Prioridade de cada matrícula':ACAO[p]],['Matrículas',rows.length],
+  const info=[[ven?'Top GC Interior – Matrículas com saldo vencido':'Top GC Interior – Prioridade '+p],[],['Critério',ven?'Saldo vencido maior que zero, do maior para o menor':CRIT[p]],['Ação sugerida',ven?'Ver a coluna Prioridade de cada matrícula':ACAO[p]],['Matrículas',rows.length],
     ['% do total de matrículas',filtered().length?rows.length/filtered().length:0],[ven?'Saldo vencido':'Saldo de conta',sum(rows.map(d=>ven?d.sv:d.s))],
     ['Período (filtro de mês)',PERIODO],['Mês de referência',$('refMes').textContent],['Filtro município',fMun.value||'Todos'],['Filtro classificação',fCls.value||'Todas'],['Filtro matrícula',fMat.value.trim()||'Todas'],
     ['Fonte',`${META.file} · ${META.origem}`],['Gerado em',dtBR(new Date())]];
   const wi=XLSX.utils.aoa_to_sheet(info); if(wi.B6)wi.B6.z='0.0%'; if(wi.B7)wi.B7.z='#,##0.00'; wi['!cols']=[{wch:26},{wch:70}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Matrículas'); XLSX.utils.book_append_sheet(wb,wi,'Critério');
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  const fname=`TopGC_InteriorLagos_${ven?'Saldo_Vencido':'Prioridade_'+semAcento(p)}_${MONTHS[nm-1]||''}${SEL.mun.size===1?'_'+semAcento(fMun.value).replace(/[^A-Za-z0-9]+/g,'_'):SEL.mun.size>1?'_'+SEL.mun.size+'_municipios':''}.xlsx`;
+  const fname=`TopGC_Interior_${ven?'Saldo_Vencido':'Prioridade_'+semAcento(p)}_${MONTHS[nm-1]||''}${SEL.mun.size===1?'_'+semAcento(fMun.value).replace(/[^A-Za-z0-9]+/g,'_'):SEL.mun.size>1?'_'+SEL.mun.size+'_municipios':''}.xlsx`;
   if(btn)btn.disabled=true;
   salvarArquivo(fname,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})).then(r=>avisoSalvo(r,fname))
    .catch(e=>{const c=e&&e.code;if(c==='declined')return;if(c==='rate_limited')toast('Já existe um download aguardando confirmação.');else if(c==='too_large')toast('Arquivo grande demais para baixar aqui.');else toast('Não foi possível baixar o arquivo nesta visualização.');})
@@ -487,8 +553,8 @@ async function gerarResumoPDF(btn){
     fill(C.mar); doc.roundedRect(M,M,W,24,2,2,'F');
         const logo=document.querySelector('.logo-box img'); if(logo&&logo.complete&&logo.naturalWidth){try{doc.addImage(logo,'PNG',14,15.6,34,12.1);}catch(e){}}
     draw('#7f9cd0'); doc.setLineWidth(.25); doc.line(52,14,52,30);
-    const w1=T('ACOMPANHAMENTO GC',55,20.5,{sz:13,b:1,c:'#ffffff'}); T('|  Interior Lagos',55+w1+2,20.5,{sz:13,c:'#c9d6ea'});
-    T('INTERIOR LAGOS · BASE TOP GC · FATURAMENTO, ARRECADAÇÃO E COBRANÇA',55,26,{sz:6.3,c:'#c9d6ea'});
+    const w1=T('ACOMPANHAMENTO GC',55,20.5,{sz:13,b:1,c:'#ffffff'}); T('|  Interior',55+w1+2,20.5,{sz:13,c:'#c9d6ea'});
+    T('INTERIOR · BASE TOP GC · FATURAMENTO, ARRECADAÇÃO E COBRANÇA',55,26,{sz:6.3,c:'#c9d6ea'});
     T('Mês de referência',196,17,{sz:6.3,c:'#c9d6ea',al:'right'}); T(mesRef,196,22.6,{sz:11,b:1,c:'#ffffff',al:'right'});
     T(`Última atualização: ${upd}`,196,27.6,{sz:6.3,c:'#c9d6ea',al:'right'});
     const lst=(s,todos)=>s.size?(s.size>3?`${s.size} selecionados`:[...s].join(', ')):todos;
@@ -547,7 +613,7 @@ async function gerarResumoPDF(btn){
     tabela('TOP 5 REGULARES · por faturamento',reg,C.cl);
     T(`Gerado em ${dtBR(new Date())} · Fonte: ${META.file||''} · Período ${PERIODO}`,M,292,{sz:5.4,c:C.mut});
     if(y>288) console.warn('resumo passou da página',y);
-    const fname=`TopGC_InteriorLagos_Resumo_Executivo_${MONTHS[last]||''}.pdf`;
+    const fname=`TopGC_Interior_Resumo_Executivo_${MONTHS[last]||''}.pdf`;
     avisoSalvo(await salvarArquivo(fname,doc.output('blob')),fname);
   }catch(e){const c=e&&e.code; if(c==='declined'){} else if(c==='rate_limited') toast('Já existe um download aguardando confirmação.'); else toast(e&&e.message&&!c?e.message:'Não foi possível gerar o resumo nesta visualização.');}
   finally{btn.disabled=VAZIO;}
@@ -598,7 +664,7 @@ function render(){
   if(SEL.cls.size)parts.push('Classificação: <b>'+lista(SEL.cls,'classificações')+'</b>');
   if(SEL.mat.size)parts.push('Matrícula: <b>'+lista(SEL.mat,'matrículas')+'</b>');
   if(SEL.mes.size)parts.unshift('Mês: <b>'+esc(PERIODO)+'</b>');
-  $('activeFilter').innerHTML=VAZIO?MSG_VAZIO:(parts.length?parts.join(' · '):'Sem filtro: <b>todas as matrículas do Interior Lagos</b>')+` · ${rows.length} matrícula(s)`;
+  $('activeFilter').innerHTML=VAZIO?MSG_VAZIO:(parts.length?parts.join(' · '):'Sem filtro: <b>todas as matrículas do Interior</b>')+` · ${rows.length} matrícula(s)`;
   const k=kpis(rows);charts(rows);tabCls(rows);tabTop(rows);prio(rows);cad(rows);legendaCriterios(rows);resumo(rows,k);
 }
 $('btnReset').addEventListener('click',()=>{const tinhaMes=SEL.mes.size>0;SEL.mes.clear();SEL.mun.clear();SEL.cls.clear();SEL.mat.clear();msFechar();msRefresh();if(tinhaMes&&DS_ATUAL)calcular();else render();});
@@ -653,7 +719,7 @@ async function carregarArquivos(cands,origem,novoModo){
     try{const a=lerArqAjustes(lerPlanilha(await aj[0].f.arrayBuffer())); ajustes=a.ajustes; ajInfo={file:aj[0].c.path,n:a.n,modificado:dtBR(new Date(aj[0].f.lastModified))};}
     catch(e){ajErro=`${aj[0].c.path}: ${e.message}`;}
   }
-  const meta={origem:origem.rotulo,pasta:origem.nome,file:usado.c.path,sheet:r.sheet,modificado:dtBR(new Date(usado.f.lastModified)),carregado:dtBR(new Date()),
+  const meta={origem:origem.rotulo,pasta:origem.nome,file:usado.c.path,sheet:r.sheet,ultPag:r.ultPag||null,modificado:dtBR(new Date(usado.f.lastModified)),carregado:dtBR(new Date()),
     ajustes:ajInfo,ajErro,faltamOpcionais:r.faltamOpcionais,abasExtras:r.abasExtras||[],ignorados:files.filter(x=>x!==usado&&x!==aj[0]).map(x=>x.c.path)};
   modo=novoModo;
   prep({months:r.months,rows:r.rows,ajustes,meta});
@@ -693,7 +759,7 @@ function status(){
     el.innerHTML=`<span class="dot warn"></span>Última pasta: <b>${esc(pasta.name)}</b> · clique em <b>Recarregar</b> para permitir a leitura`; el.title='';
     info.hidden=true;
   } else {
-    el.innerHTML=`<span class="dot warn"></span><b>${MSG_VAZIO}</b> Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC do Interior Lagos.`; el.title='Os dados são lidos só neste navegador e não são enviados para nenhum lugar.';
+    el.innerHTML=`<span class="dot warn"></span><b>${MSG_VAZIO}</b> Clique em <b>Conectar pasta</b> e escolha a pasta com a planilha Top GC do Interior.`; el.title='Os dados são lidos só neste navegador e não são enviados para nenhum lugar.';
     info.hidden=true;
   }
   const tem=conectado||!!pasta;
@@ -783,7 +849,7 @@ else if(!GERADOR) (async()=>{
 })();
 
 /* ---------- retrato: um arquivo .html com o painel e os dados atuais (gerado pela página de introdução) ---------- */
-const PREFIXO_RETRATO='TopGC_InteriorLagos_Painel';
+const PREFIXO_RETRATO='TopGC_Interior_Painel';
 async function paraDataURL(url){const b=await (await fetch(url)).blob();return await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});}
 async function gerarRetratoHTML(){
   if(VAZIO||!DS_ATUAL) throw new Error('Nenhum dado carregado para gerar o arquivo.');
@@ -793,7 +859,7 @@ async function gerarRetratoHTML(){
   const css=await txt('css/style.css'), calc=await txt('js/calculos.js'), app=await txt('js/app.js');
   const logo=await paraDataURL(base+'../img/logo-aguas-do-rio.png'), ico=await paraDataURL(base+'../img/favicon-32.png'), ico2=await paraDataURL(base+'../img/favicon-192.png'), apple=await paraDataURL(base+'../img/apple-touch-icon.png');
   const agora=dtBR(new Date());
-  const ds={months:DS_ATUAL.months,rows:DS_ATUAL.rows,ajustes:DS_ATUAL.ajustes||{},meta:{...DS_ATUAL.meta,retrato:agora}};
+  const ds={months:DS_ATUAL.months,rows:DS_ATUAL.rows,ajustes:DS_ATUAL.ajustes||{},meta:{...DS_ATUAL.meta,retrato:agora,metaRec:metaAtual()}};
   const js=s=>s.replace(/<\/script/gi,'<\\/script');
   const troca=(a,b)=>{if(!html.includes(a)) throw new Error('Estrutura da página não reconhecida ('+a.slice(0,30)+').'); html=html.split(a).join(b);};
   troca('<link rel="stylesheet" href="css/style.css">','<style>\n'+css+'\n</style>');

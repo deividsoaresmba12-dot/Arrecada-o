@@ -1,6 +1,6 @@
-# Cálculos do painel Top GC Interior Lagos (pasta `top100/`)
+# Cálculos do painel Top GC Interior (pasta `top100/`)
 
-Mesma lógica do painel original "Top GC Interior Lagos v2.0". Regras iguais às do Leste ([CALCULOS.md](CALCULOS.md)) nos pontos abaixo:
+Mesma lógica do painel original "Top GC Interior v2.0". Regras iguais às do Leste ([CALCULOS.md](CALCULOS.md)) nos pontos abaixo:
 
 - % arrecadado, teto de MÉDIA para quem arrecadou ≥ 95%, faixas de prioridade e ajuste manual (arquivo `ajustes.xlsx` na pasta);
 - status de arrecadação, pendências cadastrais exibidas (sem carteira, cortada faturando, PJ residencial);

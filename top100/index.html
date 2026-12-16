@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Top GC Interior Lagos v2.0</title>
-<meta name="description" content="Painel de faturamento, arrecadação e cobrança Top GC – Interior Lagos. Abre vazio; os dados são lidos de uma pasta local, só no navegador.">
+<title>Top GC Interior v2.0</title>
+<meta name="description" content="Painel de faturamento, arrecadação e cobrança Top GC – Interior. Abre vazio; os dados são lidos de uma pasta local, só no navegador.">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../img/favicon-192.png">
@@ -20,8 +20,8 @@
     <div class="logo-box"><img src="../img/logo-aguas-do-rio.png" alt="Águas do Rio" width="138" height="49"></div>
     <div class="brand-txt">
     <div class="tt"><h1>ACOMPANHAMENTO GC</h1>
-    <div class="sub">Interior Lagos · Base Top GC · Faturamento, arrecadação e cobrança</div></div>
-    <div class="reg">INTERIOR LAGOS</div>
+    <div class="sub">Interior · Base Top GC · Faturamento, arrecadação e cobrança</div></div>
+    <div class="reg">INTERIOR</div>
     </div>
   </div>
   <div class="ref-wrap"><div class="ref"><small>Mês de referência</small><b id="refMes">—</b><small id="refNote"></small></div></div>
@@ -34,6 +34,8 @@
     <button class="btn ghost" id="btnRecarregar" type="button" hidden>Recarregar</button>
     <button class="btn ghost" id="btnDesconectar" type="button" hidden>Desconectar</button>
     <button class="btn ghost" id="btnArquivo" type="button" title="Escolher a planilha (e, se quiser, o ajustes.xlsx) sem conectar a pasta">Abrir planilha</button>
+    <button class="btn ghost" id="btnMeta" type="button" title="Usa as matrículas com saldo vencido da base atual como meta do mês">Definir meta com esta base</button>
+    <button class="btn ghost" id="btnMetaPub" type="button" hidden title="Apaga a meta guardada neste navegador">Limpar meta</button>
     <button class="btn" id="btnResumo" type="button" disabled><span class="ico" aria-hidden="true">⤓</span> Resumo executivo</button>
     <input type="file" id="inDir" webkitdirectory multiple hidden>
     <input type="file" id="inFile" accept=".xlsx,.xls" multiple hidden>

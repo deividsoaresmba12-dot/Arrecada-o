@@ -331,3 +331,19 @@ tfoot td{border-top:2px solid #9aa8bc;background:#F6F8FB}
 .voltar span{font-size:18px;line-height:1}
 .voltar:hover{background:rgba(18,58,122,.08)}
 .voltar:focus-visible{outline:3px solid var(--azul-claro);outline-offset:2px}
+
+/* meta recuperável do mês */
+.mr-box{background:#E8F7F5;border:1px solid #c5e9e4;border-radius:8px;padding:10px 14px 9px;display:grid;gap:7px}
+.mr-box.click{cursor:pointer;transition:box-shadow .15s}
+.mr-box.click:hover{box-shadow:0 6px 16px rgba(27,163,156,.18)}
+.mr-box.click:focus-visible{outline:3px solid #1BA39C;outline-offset:2px}
+.mr-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px}
+.mr-l{font-size:14px;font-weight:700;color:#123A7A;letter-spacing:.01em}
+.mr-l small{font-size:13px;font-weight:500;color:var(--muted)}
+.mr-v{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mr-v b{font-size:20px;font-weight:700;color:#123A7A;margin-left:8px}
+.mr-track{height:14px;border-radius:999px;background:#D5DEEA;overflow:hidden}
+.mr-track i{display:block;height:100%;border-radius:999px;background:#1BA39C}
+.mr-foot{font-size:12.5px;color:var(--muted)}
+.mr-foot b{color:var(--preto)}
+@media (max-width:520px){.mr-l{font-size:12.5px}.mr-v b{font-size:17px}}
