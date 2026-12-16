@@ -10,7 +10,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.11.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.12.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -108,7 +108,7 @@ Minha pasta/
 - Aba principal: a primeira cujo cabeçalho (nas 15 primeiras linhas) tenha `MATRICULA` e uma coluna de saldo (`TOTAL VENCIDO`, `SALDO VENCIDO` ou `SALDO TOTAL`) — na base atual, a aba **Top GC**.
 - **Colunas obrigatórias:** `MATRICULA`, `CIDADE`, `CLASSIFICAÇÃO`, a coluna de saldo, `FAT. REF.01…FAT. REF.12` e `Arrec Ref.01…Arrec Ref.12`.
 - **Colunas opcionais:** `CLIENTE`, `UTILIZAÇÃO`, `CATEGORIA`, `SUB-CATEGORIA`, `QTD ECONOMIA`, `SIT_LIGAÇÃO`, `CARTEIRA`, `MACROCLUSTER.CURVA CLIENTE`, `MACROCLUSTER.MACRO CLUSTER`, `DATA LEITURA`, `NFC`, `NFA`, `PARC`, `SALDO PARC`, `VENCIMENTO`, `MÉDIA DIAS PAGAMENTO`, `STATUS`, `AÇÃO`.
-- **Meta recuperável no mês** (Interior): no início do mês, carregue a base e clique em **Definir meta com esta base**; as próximas bases mostram quanto dessas matrículas com saldo vencido já foi recuperado e quanto falta.
+- **Meta recuperável no mês** (Interior): automática. Toda matrícula com saldo vencido no mês entra na meta (inclusive as que vencerem depois); a barra mostra quanto delas já foi recuperado (arrecadado no mês depois de entrar), o % e quanto falta (saldo vencido de hoje).
 - **Filtro de Mês** (só no Interior): escolha um ou mais meses; faturamento, arrecadação, % arrecadado, gráficos e prioridade passam a usar só esses meses. Os saldos (conta, parcelado, vencido, a vencer) são a posição atual e não mudam.
 - **Abas complementares** (opcionais, no mesmo arquivo): `Base Fat2` (bairro e faturas a vencer), `Base Arrecadação` (dia médio de pagamento e pagamentos) e `Base Saldo` (saldo total).
 
@@ -133,5 +133,5 @@ docs/                    documentação
 ## Privacidade
 
 - Nenhum dado de clientes fica no repositório. O `.gitignore` bloqueia planilhas (`*.xlsx`, `*.xls`, `*.csv`) e pastas de dados.
-- Interior usa `localStorage` só para a **meta recuperável do mês** (lista de matrículas com saldo vencido e valores na hora em que a meta foi definida); nada sai do navegador. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
+- Interior usa `localStorage` só para a **meta recuperável do mês** (`topgc_interior_meta_reg`: matrículas que entraram na meta em cada mês, com a data e os valores de entrada; guarda o mês atual e os dois anteriores); nada sai do navegador. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
 - Bibliotecas carregadas do cdnjs com versão fixa e verificação de integridade (SRI).

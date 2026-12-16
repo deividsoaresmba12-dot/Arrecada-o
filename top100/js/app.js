@@ -47,6 +47,7 @@ function calcular(){
   const r=C.preparar(C.recortarMeses(ds,SEL.mes),ds.ajustes||{},ds.months);
   DATA=r.DATA; MONTHS=r.MONTHS; MESES=r.MESES; PERIODO=r.PERIODO; PARCIAL=r.PARCIAL; META=ds.meta||{}; AJUSTES=ds.ajustes||{};
   VAZIO=!DATA.length;
+  try{metaAtualizar();}catch(e){}
   $('refMes').textContent=r.refMes;
   $('lblCol').textContent=VAZIO?'Mensal · Δ = diferença vs mês anterior (R$ mi)':`Mensal ${PERIODO} · Δ = diferença vs mês anterior (R$ mi)`;
   $('lblTop').textContent=VAZIO?'Ordenado por faturamento acumulado':`Ordenado por faturamento acumulado ${PERIODO}`;
@@ -195,30 +196,41 @@ function kpisVazio(){
   return {F:0,A:0,S:0,fm:0,am:0,p:0};
 }
 /* ---------- meta recuperável do mês ----------
-   Meta = saldo vencido das matrículas no momento em que a meta foi definida (botão "Definir meta com esta base").
-   Recuperado = arrecadação dessas matrículas no mês da meta depois dessa data
-   (arrecadado do mês agora – arrecadado do mês na definição), limitado à meta de cada matrícula.
-   A meta fica guardada neste navegador; o retrato HTML leva a meta junto. */
-const META_KEY='topgc_interior_meta_rec';
-function metaAtual(){try{const s=localStorage.getItem(META_KEY); if(s) return {...JSON.parse(s),local:true};}catch(e){} return (META&&META.metaRec)||null;}
+   A meta é sempre o conjunto das matrículas com saldo vencido no mês: quem tem vencido entra sozinho,
+   e quem venceu depois (numa base mais nova) também entra. Quem paga continua na meta.
+   Por matrícula: recuperado = arrecadado no mês depois que ela entrou na meta (arrecadado do mês agora – arrecadado do mês na entrada);
+   meta = saldo vencido de hoje + recuperado. Assim o % sobe conforme a arrecadação entra.
+   A lista de quem entrou, por mês, fica guardada neste navegador (e vai junto no retrato HTML). */
+const META_REG_KEY='topgc_interior_meta_reg';
+function metaReg(){let r={};try{r=JSON.parse(localStorage.getItem(META_REG_KEY)||'{}')||{};}catch(e){} return r;}
+function metaRegSalvar(r){try{localStorage.setItem(META_REG_KEY,JSON.stringify(r));}catch(e){}}
+let META_MES=null, META_ITENS=null;
+function metaAtualizar(){
+  META_ITENS=null; if(VAZIO||!DS_ATUAL||!DS_ATUAL.months||!DS_ATUAL.months.length) return;
+  const im=DS_ATUAL.months.length-1, mes=DS_ATUAL.months[im], reg=metaReg();
+  let r=reg[mes]; if(!r){r={}; const s=META&&META.metaReg; if(s&&s.mes===mes) Object.assign(r,s.itens||{});}
+  const hoje=META.ultPag||dtBR(new Date()).slice(0,10); let novo=false;
+  DS_ATUAL.rows.forEach(d=>{const sv=d.tv??d.sv??0; if(sv>0&&!r[d.m]){r[d.m]={v0:sv,a0:d.a[im]||0,d:hoje}; novo=true;}});
+  reg[mes]=r; Object.keys(reg).filter(k=>k<mes).sort().slice(0,-2).forEach(k=>delete reg[k]); metaRegSalvar(reg);
+  META_MES=mes; META_ITENS=r;
+}
 function metaLinhas(rows){
-  const mr=metaAtual(); if(!mr||!DS_ATUAL) return null;
-  const im=(DS_ATUAL.months||[]).indexOf(mr.mes), byM=new Map(DS_ATUAL.rows.map(d=>[d.m,d])), vis=new Map(rows.map(d=>[d.m,d]));
-  const it=mr.itens.filter(x=>vis.has(x.m)).map(x=>{const o=byM.get(x.m)||{}, d=vis.get(x.m), an=im>=0&&o.a?(o.a[im]||0):0;
-    const rec=Math.max(0,Math.min(x.v,an-(x.a0||0))); return {...x,n:o.n||'',c:o.c||'',cl:o.cl||'',pr:d.pr,svNow:d.sv??null,an,rec:Math.round(rec*100)/100,falta:Math.round((x.v-rec)*100)/100};});
-  return {mr,it,im,meta:sum(it.map(x=>x.v)),rec:sum(it.map(x=>x.rec)),pag:it.filter(x=>x.rec>0).length};
+  if(!META_ITENS||!DS_ATUAL) return null;
+  const im=DS_ATUAL.months.indexOf(META_MES), byM=new Map(DS_ATUAL.rows.map(d=>[d.m,d])), vis=new Map(rows.map(d=>[d.m,d]));
+  const it=Object.entries(META_ITENS).map(([k,x])=>({m:+k,...x})).filter(x=>vis.has(x.m)).map(x=>{const o=byM.get(x.m)||{}, d=vis.get(x.m);
+    const an=im>=0&&o.a?(o.a[im]||0):0, sv=Math.max(0,o.tv??o.sv??0), rec=Math.round(Math.max(0,an-(x.a0||0))*100)/100, v=Math.round((sv+rec)*100)/100;
+    return {...x,n:o.n||'',c:o.c||'',cl:o.cl||'',pr:d.pr,svNow:sv,an,rec,v,falta:sv};}).filter(x=>x.v>0);
+  return {it,im,meta:sum(it.map(x=>x.v)),rec:sum(it.map(x=>x.rec)),pag:it.filter(x=>x.rec>0).length,novos:it.filter(x=>x.d!==(it[0]&&it.reduce((a,b)=>a.d<b.d?a:b).d)).length};
 }
 function metaBar(rows){
-  const b=$('btnMetaPub'); if(b) b.hidden=!metaAtual()?.local;
-  const g=metaLinhas(rows);
-  if(!g) return `<div class="mr-box vazio"><div class="mr-head"><span class="mr-l">META RECUPERÁVEL NO MÊS x RECUPERADO</span></div><div class="mr-foot">Meta do mês ainda não definida. No início do mês, carregue a base e clique em <b>Definir meta com esta base</b>: as matrículas com saldo vencido passam a ser a meta, e as próximas bases mostram quanto já foi recuperado.</div></div>`;
-  const {mr,it,meta,rec,pag,im}=g, p=meta?rec/meta:0, ate=(META.ultPag||'').slice(0,5)||'—';
-  const mesC=`${NOMES_MES[+mr.mes.slice(5)-1]}/${mr.mes.slice(2,4)}`;
+  const g=metaLinhas(rows); if(!g) return '';
+  const {it,meta,rec,pag}=g, p=meta?rec/meta:0, ate=(META.ultPag||'').slice(0,5)||'—';
+  const nm=NOMES_MES[+META_MES.slice(5)-1], mesC=`${nm.charAt(0)+nm.slice(1).toLowerCase()}/${META_MES.slice(2,4)}`;
   const fmt=v=>v>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi':'R$ '+(v/1e3).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mil';
   return `<div class="mr-box click" role="button" tabindex="0" aria-haspopup="dialog" data-open="meta" title="Ver as matrículas da meta">
     <div class="mr-head"><span class="mr-l">META RECUPERÁVEL NO MÊS x RECUPERADO ATÉ ${ate} <small>· ${mesC}</small></span><span class="mr-v" title="Recuperado ${R(rec)} de ${R(meta)}">${fmt(rec)} de ${fmt(meta)} <b>${P(p)}</b></span></div>
     <div class="mr-track" role="img" aria-label="Recuperado ${P(p)} da meta"><i style="width:${Math.min(100,p*100)}%"></i></div>
-    <div class="mr-foot">${N(it.length)} matrículas com saldo vencido em ${esc(mr.data)} · <b>${N(pag)}</b> já pagaram · falta <b>${R(Math.max(0,meta-rec))}</b>${im<0?' · <b>a base atual não tem a arrecadação desse mês</b>':''} · ver matrículas ›</div>
+    <div class="mr-foot">${N(it.length)} matrículas com saldo vencido no mês · <b>${N(pag)}</b> já pagaram · falta <b>${R(Math.max(0,meta-rec))}</b> · ver matrículas ›</div>
   </div>`;
 }
 function abrirMeta(){
@@ -226,35 +238,27 @@ function abrirMeta(){
   dMode='meta'; dSt=''; $('dBusca').value=''; dRows=g.it.sort((a,b)=>b.falta-a.falta||b.v-a.v);
   const dlg=$('dlg'); dlg.style.setProperty('--lvl','#1BA39C');
   $('dTit').textContent=`Meta recuperável · ${N(dRows.length)} matrículas`;
-  $('dSub').innerHTML=`Saldo vencido em ${esc(g.mr.data)} (${esc(g.mr.fonte||'')}) x arrecadado no mês até ${esc(META.ultPag||'—')}`;
-  const st=[['Meta (vencido na definição)',R(g.meta)],['Recuperado',R(g.rec)],['% recuperado',P(g.meta?g.rec/g.meta:NaN)],['Falta',R(Math.max(0,g.meta-g.rec))],
-    ['Matrículas na meta',N(dRows.length)],['Já pagaram',N(g.pag)],['Sem pagamento',N(dRows.length-g.pag)],['Vencido hoje',R(sum(dRows.map(x=>x.svNow||0)))]];
+  $('dSub').innerHTML=`Matrículas com saldo vencido no mês x arrecadado depois da entrada na meta, até ${esc(META.ultPag||'—')}`;
+  const st=[['Meta (vencido + recuperado)',R(g.meta)],['Recuperado',R(g.rec)],['% recuperado',P(g.meta?g.rec/g.meta:NaN)],['Falta (vencido hoje)',R(Math.max(0,g.meta-g.rec))],
+    ['Matrículas na meta',N(dRows.length)],['Já pagaram',N(g.pag)],['Sem pagamento',N(dRows.length-g.pag)],['Entraram depois',N(dRows.filter(x=>x.d!==dRows.reduce((a,b)=>a.d<b.d?a:b).d).length)]];
   $('dStats').innerHTML=st.map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
-  const n1=dRows.filter(x=>x.rec>=x.v-0.01).length, n2=dRows.filter(x=>x.rec>0&&x.rec<x.v-0.01).length, n3=dRows.filter(x=>x.rec<=0).length;
+  const sk=x=>x.rec>0&&x.svNow<=0.01?'ok':x.rec>0?'par':'nao';
+  const n1=dRows.filter(x=>sk(x)==='ok').length, n2=dRows.filter(x=>sk(x)==='par').length, n3=dRows.filter(x=>sk(x)==='nao').length;
   $('dChips').innerHTML=`<button type="button" class="chip on" data-k="">Todas (${dRows.length})</button>`+[['ok','Recuperada',n1],['par','Parcial',n2],['nao','Sem pagamento',n3]].filter(x=>x[2]).map(([k,t,n])=>`<button type="button" class="chip" data-k="${k}">${t} (${n})</button>`).join('');
-  $('dNote').innerHTML=`<b>Meta:</b> saldo vencido de cada matrícula quando a meta foi definida. <b>Recuperado:</b> arrecadação da matrícula no mês da meta depois dessa data, limitada ao valor da meta. <b>Vencido hoje:</b> saldo vencido na base atual.`;
+  $('dNote').innerHTML=`<b>Quem entra:</b> toda matrícula com saldo vencido no mês; se outra vencer numa base mais nova, ela entra também. <b>Recuperado:</b> o que a matrícula arrecadou no mês depois de entrar na meta. <b>Meta:</b> saldo vencido de hoje + recuperado. <b>Falta:</b> saldo vencido de hoje.`;
   dTabela();
   if(!dlg.open){ try{dlg.showModal();}catch(e){dlg.setAttribute('open','');} }
   dlg.scrollTop=0; $('dTabWrap').scrollTop=0;
 }
 function metaTabela(){
-  const q=$('dBusca').value.trim().toLowerCase(), sk=x=>x.rec>=x.v-0.01?'ok':x.rec>0?'par':'nao';
+  const q=$('dBusca').value.trim().toLowerCase(), sk=x=>x.rec>0&&x.svNow<=0.01?'ok':x.rec>0?'par':'nao';
   const rows=dRows.filter(x=>(!dSt||sk(x)===dSt)&&(!q||String(x.m).includes(q)||x.n.toLowerCase().includes(q)));
   const el=$('dTab'); if(!rows.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula com esse filtro.</td></tr></tbody>';return;}
   const tx={ok:['s-acima','Recuperada'],par:['s-parcial','Parcial'],nao:['s-zero','Sem pagamento']};
-  el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Situação</th><th class="n">Meta (vencido)</th><th class="n">Recuperado</th><th class="n">Falta</th><th class="n">% recuperado</th><th class="n">Vencido hoje</th><th>Prioridade</th><th>Município</th><th>Classificação</th></tr></thead><tbody>`+
-   rows.map(x=>{const k=sk(x);return `<tr><td class="mono">${x.m}</td><td class="name" title="${esc(x.n)}">${esc(x.n)}</td><td><span class="sa ${tx[k][0]}">${tx[k][1]}</span></td><td class="n">${R(x.v)}</td><td class="n"><b>${R(x.rec)}</b></td><td class="n">${R(x.falta)}</td><td class="n">${P(x.v?x.rec/x.v:NaN)}</td><td class="n">${x.svNow==null?'—':R(x.svNow)}</td><td>${x.pr?`<span class="pill p-${x.pr}">${x.pr}</span>`:'—'}</td><td>${esc(x.c)}</td><td>${esc(x.cl)}</td></tr>`;}).join('')+
-   `</tbody><tfoot><tr><td colspan="3">Total (${rows.length})</td><td class="n">${R(sum(rows.map(x=>x.v)))}</td><td class="n">${R(sum(rows.map(x=>x.rec)))}</td><td class="n">${R(sum(rows.map(x=>x.falta)))}</td><td class="n">${P(sum(rows.map(x=>x.v))?sum(rows.map(x=>x.rec))/sum(rows.map(x=>x.v)):NaN)}</td><td class="n">${R(sum(rows.map(x=>x.svNow||0)))}</td><td colspan="3"></td></tr></tfoot>`;
+  el.innerHTML=`<thead><tr><th>Matrícula</th><th>Cliente</th><th>Situação</th><th>Entrou em</th><th class="n">Vencido ao entrar</th><th class="n">Meta</th><th class="n">Recuperado</th><th class="n">Falta (vencido hoje)</th><th class="n">% recuperado</th><th>Prioridade</th><th>Município</th><th>Classificação</th></tr></thead><tbody>`+
+   rows.map(x=>{const k=sk(x);return `<tr><td class="mono">${x.m}</td><td class="name" title="${esc(x.n)}">${esc(x.n)}</td><td><span class="sa ${tx[k][0]}">${tx[k][1]}</span></td><td>${esc(x.d||'')}</td><td class="n">${R(x.v0)}</td><td class="n">${R(x.v)}</td><td class="n"><b>${R(x.rec)}</b></td><td class="n">${R(x.falta)}</td><td class="n">${P(x.v?x.rec/x.v:NaN)}</td><td>${x.pr?`<span class="pill p-${x.pr}">${x.pr}</span>`:'—'}</td><td>${esc(x.c)}</td><td>${esc(x.cl)}</td></tr>`;}).join('')+
+   `</tbody><tfoot><tr><td colspan="4">Total (${rows.length})</td><td class="n">${R(sum(rows.map(x=>x.v0||0)))}</td><td class="n">${R(sum(rows.map(x=>x.v)))}</td><td class="n">${R(sum(rows.map(x=>x.rec)))}</td><td class="n">${R(sum(rows.map(x=>x.falta)))}</td><td class="n">${P(sum(rows.map(x=>x.v))?sum(rows.map(x=>x.rec))/sum(rows.map(x=>x.v)):NaN)}</td><td colspan="3"></td></tr></tfoot>`;
 }
-function definirMeta(){
-  if(VAZIO||!DS_ATUAL){toast('Carregue uma base antes de definir a meta.');return;}
-  const im=DS_ATUAL.months.length-1, mes=DS_ATUAL.months[im];
-  const itens=DS_ATUAL.rows.filter(d=>(d.tv??0)>0).map(d=>({m:d.m,v:d.tv,a0:d.a[im]||0})).sort((a,b)=>b.v-a.v);
-  const mr={mes,data:META.ultPag||dtBR(new Date()),fonte:META.file||'',itens};
-  try{localStorage.setItem(META_KEY,JSON.stringify(mr)); toast(`Meta definida: ${itens.length} matrículas, ${R(sum(itens.map(x=>x.v)))}.`);}catch(e){toast('Não foi possível guardar a meta neste navegador.');}
-  render();
-}
-function limparMeta(){try{localStorage.removeItem(META_KEY);}catch(e){} toast('Meta guardada neste navegador removida.'); render();}
 
 function kpis(rows){
   if(VAZIO) return kpisVazio();
@@ -455,8 +459,6 @@ function dTabela(){
 $('dClose').addEventListener('click',()=>{const g=$('dlg');g.close?g.close():g.removeAttribute('open');});
 $('dlg').addEventListener('click',e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close();}});
 $('dBusca').addEventListener('input',dTabela);
-$('btnMeta').addEventListener('click',definirMeta);
-$('btnMetaPub').addEventListener('click',limparMeta);
 $('dChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;dSt=b.dataset.k;[...$('dChips').children].forEach(c=>c.classList.toggle('on',c===b));dTabela();});
 $('cad').addEventListener('click',e=>{const c=e.target.closest('.pc[data-k]');if(c)abrirCad(c.dataset.k);});
 $('cad').addEventListener('keydown',e=>{const c=e.target.closest('.pc[data-k]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCad(c.dataset.k);}});
@@ -859,7 +861,7 @@ async function gerarRetratoHTML(){
   const css=await txt('css/style.css'), calc=await txt('js/calculos.js'), app=await txt('js/app.js');
   const logo=await paraDataURL(base+'../img/logo-aguas-do-rio.png'), ico=await paraDataURL(base+'../img/favicon-32.png'), ico2=await paraDataURL(base+'../img/favicon-192.png'), apple=await paraDataURL(base+'../img/apple-touch-icon.png');
   const agora=dtBR(new Date());
-  const ds={months:DS_ATUAL.months,rows:DS_ATUAL.rows,ajustes:DS_ATUAL.ajustes||{},meta:{...DS_ATUAL.meta,retrato:agora,metaRec:metaAtual()}};
+  const ds={months:DS_ATUAL.months,rows:DS_ATUAL.rows,ajustes:DS_ATUAL.ajustes||{},meta:{...DS_ATUAL.meta,retrato:agora,metaReg:META_MES&&META_ITENS?{mes:META_MES,itens:META_ITENS}:null}};
   const js=s=>s.replace(/<\/script/gi,'<\\/script');
   const troca=(a,b)=>{if(!html.includes(a)) throw new Error('Estrutura da página não reconhecida ('+a.slice(0,30)+').'); html=html.split(a).join(b);};
   troca('<link rel="stylesheet" href="css/style.css">','<style>\n'+css+'\n</style>');
