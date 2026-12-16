@@ -67,6 +67,20 @@ function buildFilters(){
 function render(){const L=filtered();renderKpis(L);renderResps(L);renderProj(L);renderCharts(L);renderFila(L);renderCons()}
 const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
 
+/* meta recuperável do mês: saldo vencido das matrículas em Cobrança direta e Análise interna
+   (vencido atual + o que já arrecadaram no mês, para a meta não encolher quando pagam) */
+const AC_META=['Cobrança direta','Análise interna'];
+const ultPag=()=>{let m='';ROWS.forEach(r=>{if(r.pg&&r.pg>m)m=r.pg});return m};
+function metaRec(L){
+  const R=L.filter(r=>AC_META.includes(r.ac));if(!R.length)return '';
+  const rec=sum(R,aM),meta=sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
+  const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
+  const ate=mSel<0&&up&&up.slice(0,7)===META.ref?'até '+up.slice(8,10)+'/'+up.slice(5,7):'';
+  return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
+   <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
+   <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
+   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna · ${pagos} já pagaram no mês · <b>falta ${brk(falta)}</b></div></div>`;
+}
 function renderKpis(L){
   const mi=mIx();
   const fm=sum(L,fM),am=sum(L,aM);
@@ -76,6 +90,7 @@ function renderKpis(L){
   const p=fy?ay/fy:0;
   $('kpis').innerHTML=`<div class="kb-head"><div class="kb-l">Arrecadação x Faturamento <small>· ${perLbl()} · ${L.length} matrículas no filtro</small></div><div class="kb-v">${brk(ay)} de ${brk(fy)} <b>${pct(p)}</b></div></div>
   <div class="kb-acc"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i><em>${pct(p)}</em></div>
+  ${metaRec(L)}
   <div class="kb-cards">
    <button type="button" class="kb-card c1" data-card="fat"><div class="lbl">Faturado em ${MESES_L[mi]}</div><div class="val">${brk(fm)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)}</div><div class="go">Ver matrículas ›</div></button>
    <button type="button" class="kb-card c2" data-card="arr"><div class="lbl">Arrecadado em ${MESES_L[mi]}</div><div class="val">${brk(am)}</div><div class="note">${MESES[mi]}/${META.ref.slice(0,4)} · Diferença: <b>${brk(fm-am)}</b></div><div class="go">Ver matrículas ›</div></button>
@@ -721,7 +736,9 @@ $('resps').onclick=e=>{const sb=e.target.closest('.stb');if(sb){const rp=sb.data
   const m=e.target.closest('[data-msg]');if(m){const k=m.dataset.msg,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}openMsg(R,k==='Sem responsável'?'':k);return}
   const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}xls(R,k+' - pendentes - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
 $('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
-$('kpis').onclick=e=>{const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
+$('kpis').addEventListener('keydown',e=>{if(e.target.id==='metaRec'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
+$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês',f:r=>AC_META.includes(r.ac),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
+  const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
 $('btnConsXls').onclick=xlsCons;

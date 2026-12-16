@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.0 — 16/12/2026
+
+- Painel Leste: barra **Meta recuperável no mês x recuperado** abaixo de Arrecadação x Faturamento. A meta é o saldo vencido das matrículas em **Cobrança direta** e **Análise interna** somado ao que elas já arrecadaram no mês (para a meta não encolher quando pagam); o recuperado é o arrecadado no mês por essas matrículas, até a data do último pagamento da base. Mostra % atingido, quantas já pagaram e quanto falta; clicar abre a lista das matrículas.
+
 ## 2.9.0 — 11/12/2026
 
 - Painel Leste: o painel **lembra a pasta conectada** neste navegador (só a referência, no IndexedDB, como no Interior Lagos). Nas próximas visitas ele abre sozinho, quando o navegador já liberou a leitura, ou mostra o botão **Reabrir pasta** para liberar com um clique. O botão Conectar pasta passa a se chamar **Trocar pasta** quando há uma pasta lembrada.
