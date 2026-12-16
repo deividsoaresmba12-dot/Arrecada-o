@@ -6,11 +6,11 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 |---|---|
 | `/` | Introdução: escolha da superintendência |
 | `/leste/` | **Leste** — acionamento da cobrança GC 10K (Garantia de Receita) da Superintendência Leste |
-| `/top100/` | **Interior Lagos** — Top GC Interior Lagos v2.0 |
+| `/top100/` | **Interior** — Top GC Interior v2.0 |
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.10.1** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.11.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -25,7 +25,7 @@ Versão atual: **2.10.1** (ver [CHANGELOG](CHANGELOG.md)).
    - **Trocar pasta**: escolhe outra pasta.
    - **Desconectar**: limpa a tela e esquece a pasta.
    - **Abrir planilha**: alternativa sem conectar pasta; escolha a planilha (e, se quiser, o `ajustes.xlsx`).
-   - **Resumo executivo** (PDF de 1 página), **Excel por prioridade**, **Excel do saldo vencido** (botão no card, só no Interior Lagos) e, no Leste, **Baixar base (Excel)**: gerados no próprio navegador.
+   - **Resumo executivo** (PDF de 1 página), **Excel por prioridade**, **Excel do saldo vencido** (botão no card, só no Interior) e, no Leste, **Baixar base (Excel)**: gerados no próprio navegador.
 
 Na próxima vez que abrir o painel, ele mostra a última pasta usada; clique em **Recarregar** para permitir a leitura de novo.
 
@@ -95,7 +95,7 @@ Um acionamento registrado por engano é apagado com **Desfazer acionamento** (no
 
 Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
 
-## Estrutura esperada da pasta de dados — Interior Lagos
+## Estrutura esperada da pasta de dados — Interior
 
 ```
 Minha pasta/
@@ -108,13 +108,14 @@ Minha pasta/
 - Aba principal: a primeira cujo cabeçalho (nas 15 primeiras linhas) tenha `MATRICULA` e uma coluna de saldo (`TOTAL VENCIDO`, `SALDO VENCIDO` ou `SALDO TOTAL`) — na base atual, a aba **Top GC**.
 - **Colunas obrigatórias:** `MATRICULA`, `CIDADE`, `CLASSIFICAÇÃO`, a coluna de saldo, `FAT. REF.01…FAT. REF.12` e `Arrec Ref.01…Arrec Ref.12`.
 - **Colunas opcionais:** `CLIENTE`, `UTILIZAÇÃO`, `CATEGORIA`, `SUB-CATEGORIA`, `QTD ECONOMIA`, `SIT_LIGAÇÃO`, `CARTEIRA`, `MACROCLUSTER.CURVA CLIENTE`, `MACROCLUSTER.MACRO CLUSTER`, `DATA LEITURA`, `NFC`, `NFA`, `PARC`, `SALDO PARC`, `VENCIMENTO`, `MÉDIA DIAS PAGAMENTO`, `STATUS`, `AÇÃO`.
-- **Filtro de Mês** (só no Interior Lagos): escolha um ou mais meses; faturamento, arrecadação, % arrecadado, gráficos e prioridade passam a usar só esses meses. Os saldos (conta, parcelado, vencido, a vencer) são a posição atual e não mudam.
+- **Meta recuperável no mês** (Interior): no início do mês, carregue a base e clique em **Definir meta com esta base**; as próximas bases mostram quanto dessas matrículas com saldo vencido já foi recuperado e quanto falta.
+- **Filtro de Mês** (só no Interior): escolha um ou mais meses; faturamento, arrecadação, % arrecadado, gráficos e prioridade passam a usar só esses meses. Os saldos (conta, parcelado, vencido, a vencer) são a posição atual e não mudam.
 - **Abas complementares** (opcionais, no mesmo arquivo): `Base Fat2` (bairro e faturas a vencer), `Base Arrecadação` (dia médio de pagamento e pagamentos) e `Base Saldo` (saldo total).
 
 ## Regras de cálculo
 
 - Leste: seção **Painel Leste — Acionamento GC 10K** acima. (`docs/CALCULOS.md` e `docs/CONSTRUCAO.md` descrevem o painel Top GC 15K, até a versão 1.5.1.)
-- Interior Lagos: [docs/CALCULOS-TOP100.md](docs/CALCULOS-TOP100.md).
+- Interior: [docs/CALCULOS-TOP100.md](docs/CALCULOS-TOP100.md).
 
 ## Estrutura do repositório
 
@@ -123,7 +124,7 @@ index.html               introdução (escolha do painel)
 leste/index.html         painel Leste (Acionamento GC 10K)
 leste/css/style.css      estilo
 leste/js/app.js          cálculos, interface, leitura da planilha, exportações
-top100/index.html        painel Interior Lagos
+top100/index.html        painel Interior
 top100/css, top100/js    estilo, cálculos (calculos.js) e interface (app.js)
 img/                     logo, ícones e fundo da introdução
 docs/                    documentação
@@ -132,5 +133,5 @@ docs/                    documentação
 ## Privacidade
 
 - Nenhum dado de clientes fica no repositório. O `.gitignore` bloqueia planilhas (`*.xlsx`, `*.xls`, `*.csv`) e pastas de dados.
-- Interior Lagos não usa `localStorage`/`sessionStorage`. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior Lagos e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
+- Interior usa `localStorage` só para a **meta recuperável do mês** (lista de matrículas com saldo vencido e valores na hora em que a meta foi definida); nada sai do navegador. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
 - Bibliotecas carregadas do cdnjs com versão fixa e verificação de integridade (SRI).

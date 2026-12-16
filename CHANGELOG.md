@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.11.0 — 16/12/2026
+
+- Painel Interior: barra **Meta recuperável no mês x recuperado até DD/MM** abaixo de Arrec x Fat. acumulado, no modelo da do Leste. No início do mês, o botão **Definir meta com esta base** guarda como meta as matrículas com saldo vencido (valor do vencido e o arrecadado do mês naquele momento). A cada base nova, o recuperado é o que essas matrículas pagaram no mês depois da definição, limitado à meta de cada uma; mostra % atingido, quantas já pagaram e quanto falta. Clicar abre a lista (Recuperada, Parcial, Sem pagamento) com meta, recuperado, falta e vencido hoje.
+- A meta fica guardada no navegador (`localStorage`) e vai junto no retrato HTML; **Limpar meta** apaga a guardada.
+- A Superintendência passa a se chamar **Interior** no painel, na introdução, nos PDFs e nos nomes dos arquivos baixados (`TopGC_Interior_...`).
+- Conferido com as bases de 23/10 (meta: 10 matrículas, R$ 69.996,62) e 28/10 (recuperado R$ 33.114,44, 47,3%).
+
 ## 2.10.1 — 16/12/2026
 
 - Painel Leste: sai a etiqueta **Prev. pagamento** do Consolidado de acionamentos (a data e o detalhe da previsão continuam na tabela e no Excel).

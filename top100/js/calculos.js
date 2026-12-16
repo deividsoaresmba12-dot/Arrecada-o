@@ -1,5 +1,5 @@
 /*!
- * Top GC Interior Lagos — cálculos (funções puras, sem interface)
+ * Top GC Interior — cálculos (funções puras, sem interface)
  * Mesma lógica da versão original. Ver docs/CALCULOS-TOP100.md.
  * Funciona no navegador (window.Calculos) e no Node (module.exports), para testes.
  * As planilhas chegam como matrizes de células (linhas x colunas, valores crus do Excel).
@@ -91,6 +91,7 @@
         const dt = new Date(Math.round((v - 25569) * 864e5)); if (String(dt.getUTCFullYear()) !== res.ano) continue; (ac[k] ??= []).push(dt.getUTCDate()); }
         Object.entries(ac).forEach(([k, l]) => { byM.get(k).dmp = Math.floor(sum(l) / l.length * 10 + 0.5) / 10; }); } }
     /* saldo total da "Base Saldo" separado em parcelado, a vencer e vencido (faturas vencidas sem pagamento registrado) */
+    if (lastP) res.ultPag = serialBR(lastP);
     if (Object.keys(fatR).length) { const base = lastP ? Math.floor(lastP) + 1 : hoje, r2 = v => Math.floor(v * 100 + 0.5) / 100;
       const nbs = acha(/^BASE SALDO/); if (nbs) { usadas.push(nbs); const A = abas.matriz(nbs); const H = (A[0] || []).map(norm), iT = H.indexOf('SALDO TOTAL'), iL = iT > 0 ? iT - 1 : -1;
         if (iT > 0) for (let r = 1; r < A.length; r++) { const L = A[r] || [], d = byM.get(String(L[iL] ?? '').trim()); if (d && d.svc) d.st = num(L[iT]) || 0; } }
