@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14.1 — 22/12/2026
+
+- Introdução: botão do Leste - Público Municipal com **LESTE** em destaque e "PÚBLICO MUNICIPAL" numa linha menor, na mesma altura dos outros botões.
+
 ## 2.14.0 — 22/12/2026
 
 - Leste - Público Municipal **lembra a pasta**: no Chrome/Edge o botão 📂 Abrir pasta grava a pasta escolhida; nas próximas visitas o painel abre sozinho com a última leitura (guardada no navegador) e confere se há arquivos novos — só relê a pasta quando algo mudou.
