@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.14.1** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.15.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -109,7 +109,7 @@ Minha pasta/
 
 Um acionamento registrado por engano é apagado com **Desfazer acionamento** (no detalhe da matrícula ou na lista de Acionado da caixa); a matrícula volta para Pendente.
 
-Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`). Não vão para o repositório nem para a planilha e não aparecem em outro computador ou navegador. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
+Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`) e, com a pasta conectada no Chrome/Edge, também no arquivo **`painel_leste_gc10k_dados.json`** dentro da pasta, junto com a última leitura da planilha. Quem abrir a mesma pasta (por exemplo, a pasta do SharePoint sincronizada) vê os mesmos dados e acionamentos; vale a versão gravada por último. Nada vai para o repositório. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
 
 ## Estrutura esperada da pasta de dados — Interior
 
@@ -149,5 +149,5 @@ docs/                    documentação
 ## Privacidade
 
 - Nenhum dado de clientes fica no repositório. O `.gitignore` bloqueia planilhas (`*.xlsx`, `*.xls`, `*.csv`) e pastas de dados.
-- Interior usa `localStorage` só para a **meta recuperável do mês** (`topgc_interior_meta_reg`: matrículas que entraram na meta em cada mês, com a data e os valores de entrada; guarda o mês atual e os dois anteriores); nada sai do navegador. O painel Leste usa `localStorage` só para os registros de acionamento (matrícula, status, datas e textos digitados), no próprio navegador; limpar os dados do site apaga esses registros. No Interior e no Leste, o IndexedDB guarda só a referência da pasta (`topgc_leste` e `topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
+- Interior usa `localStorage` só para a **meta recuperável do mês** (`topgc_interior_meta_reg`: matrículas que entraram na meta em cada mês, com a data e os valores de entrada; guarda o mês atual e os dois anteriores); nada sai do navegador. O painel Leste usa `localStorage` para os registros de acionamento (matrícula, status, datas e textos digitados) e o IndexedDB `gc10k_leste` para a referência da pasta e a última leitura da planilha (`pasta`, `ultimo`, com dados de clientes); **Esquecer pasta** apaga as duas. No Interior, o IndexedDB guarda só a referência da pasta (`topgc_interior` / `pasta`). Cópias de base salvas por versões antigas (`dados_v2`, `dados_int2`) são apagadas ao abrir.
 - Bibliotecas carregadas do cdnjs com versão fixa e verificação de integridade (SRI).

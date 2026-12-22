@@ -30,3 +30,7 @@ node_modules/
 # cache local do painel Público Municipal (dados de clientes)
 painel_municipal_dados.json
 Painel_Publico_Municipal_*.html
+
+# cache local do painel Leste - Acionamento GC 10K (dados de clientes)
+painel_leste_gc10k_dados.json
+GC10K_Leste_Painel_*.html

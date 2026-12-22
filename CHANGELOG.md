@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.15.0 — 22/12/2026
+
+- Leste (Acionamento GC 10K): **abre sozinho e grava tudo**. A última leitura da planilha fica gravada neste navegador; nas próximas visitas o painel abre na hora com ela, confere se há arquivos novos na pasta e só relê quando algo mudou. A leitura e os **registros de acionamento** também são gravados na própria pasta, no arquivo `painel_leste_gc10k_dados.json` (quem abrir a mesma pasta em outro navegador ou computador vê os mesmos dados e acionamentos; vale a versão gravada por último). Botões **🔄 Atualizar da pasta** (quando o navegador pedir permissão de novo) e **Esquecer pasta**.
+- Leste: etiqueta clicável **Acionadas sem retorno e sem pagamento** no Consolidado de acionamentos, com a lista das matrículas acionadas que não tiveram retorno nem pagamento na base depois do acionamento (data, dias, canal, o que foi feito, último pagamento e saldos).
+
 ## 2.14.1 — 22/12/2026
 
 - Introdução: botão do Leste - Público Municipal com **LESTE** em destaque e "PÚBLICO MUNICIPAL" numa linha menor, na mesma altura dos outros botões.

@@ -51,7 +51,7 @@ const sv=r=>{if(r.vd!=null)return r.vd;const rest=Math.max(0,(r.s||0)-(r.sp||0))
 const stOf=r=>{const x=ACION[r.m];if(x&&x.st)return x.st;return sev(r)>=2?'Pendente':''};
 function lsGet(){try{return JSON.parse(localStorage.getItem(LSKEY)||'{}')}catch(e){return{}}}
 function lsHas(){try{return localStorage.getItem(LSKEY)!=null}catch(e){return false}}
-function lsSet(){try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}}
+function lsSet(){try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}if(!RETRATO){setAcionAt(Date.now());agendarJSON()}}
 
 /* ---------- filtros ---------- */
 function filtered(){const q=F.q.trim().toLowerCase();return ROWS.filter(r=>(!F.mc||r.mc===F.mc)&&(!F.resp||r.resp===F.resp)&&(!F.ac||r.ac===F.ac)&&(!F.st||(F.st==='—'?!stOf(r):stOf(r)===F.st))&&(!q||String(r.m).includes(q)||r.n.toLowerCase().includes(q)))}
@@ -334,8 +334,16 @@ function drawProjList(R){
    R.map(r=>{const st=stOf(r),f=Math.max(0,m3(r)-aM(r)),p=pag3(r);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td class="n" style="${p===0?'color:var(--a4);font-weight:600':''}">${p} de ${ms.length}</td>${ms.map(i=>`<td class="n" style="color:var(--muted)">${brl(r.a[i]||0)}</td>`).join('')}<td class="n" style="color:var(--marinho);font-weight:600">${brl(m3(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="${f>0?'color:var(--laranja-texto);font-weight:600':''}">${brl(f)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
    `</tbody><tfoot><tr class="tfoot"><td colspan="5">Total (${R.length})</td>${ms.map(i=>`<td class="n">${brl(sum(R,r=>r.a[i]||0))}</td>`).join('')}<td class="n">${brl(pj)}</td><td class="n">${brl(ja)}</td><td class="n">${brl(falta)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
+function drawSemPag(R){
+  $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div><div class="ds"><div class="l">Saldo vencido</div><div class="v">${brl(sum(R,sv))}</div></div><div class="ds"><div class="l">Acionadas há mais de 5 dias</div><div class="v" style="color:var(--a4)">${R.filter(r=>diasDe(ACION[r.m].da)>5).length}</div></div>`;
+  if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
+  $('lTab').innerHTML=`<thead><tr><th>Data acion.</th><th class="n">Dias</th><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Ação</th><th>Canal · acionado</th><th>O que foi feito</th><th>Último pagto na base</th><th class="n">Saldo vencido</th><th class="n">Saldo</th></tr></thead><tbody>`+
+   R.map(r=>{const x=ACION[r.m],dd=diasDe(x.da);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(x.da)}</td><td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${esc([x.canal,x.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(x.obs)}">${esc(x.obs||'—')}</td><td>${r.pg?dbr(r.pg)+(r.pgv?' · '+brl(r.pgv):''):'—'}</td><td class="n">${brl(sv(r))}</td><td class="n">${brl(r.s)}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="tfoot"><td colspan="9">Total (${R.length})</td><td class="n">${brl(sum(R,sv))}</td><td class="n">${brl(sum(R,r=>r.s))}</td></tr></tfoot>`;
+}
 function drawList(){
   if(LST&&LST.k&&LST.k.proj){drawProjList(listRows());return}
+  if(LST&&LST.k&&LST.k.semPag){drawSemPag(listRows());return}
   const R=listRows(),fm=sum(R,r=>fM(r)),am=sum(R,r=>aM(r));
   $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Faturado no mês</div><div class="v">${brl(fm)}</div></div><div class="ds"><div class="l">Arrecadado no mês</div><div class="v">${brl(am)}</div></div><div class="ds"><div class="l">Média 3 meses <small style="text-transform:none;letter-spacing:0">(${projMs().map(i=>MESES[i].toLowerCase()).join('–')}) = projeção ${MESES[mIx()].toLowerCase()}</small></div><div class="v">${brl(sum(R,m3))} <small style="font-weight:500;color:var(--muted)">${pct(sum(R,m3)?am/sum(R,m3):0)} atingido</small></div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div>`;
   if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
@@ -394,6 +402,8 @@ async function regAuto(){
     try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;break}}}
   if(!dbOk)lsSet();b.disabled=false;toast(`${ok} matrículas registradas como Regularizado`);render();
 }
+/* acionadas (Acionado ou Em negociação, com data) que não tiveram retorno nem pagamento depois do acionamento */
+const semNada=L=>L.filter(r=>{const x=ACION[r.m];if(!x||!x.da||!['Acionado','Em negociação'].includes(x.st))return false;return !efet(r,x).ret}).sort((a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s);
 const pendentes=L=>L.filter(r=>sev(r)>=2&&stOf(r)==='Pendente'&&!(ACION[r.m]&&ACION[r.m].da)).sort((a,b)=>sev(b)-sev(a)||sv(b)-sv(a)||b.s-a.s);
 function consItems(L){
   if(fCons==='pend')return pendentes(L).map(r=>({r,g:{st:'Pendente',pend:true}}));
@@ -416,6 +426,7 @@ function renderCons(){
    <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
    <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
    <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
+   <button type="button" class="cs csb" id="csSemPag" title="Clique para ver as matrículas"><span>Acionadas sem retorno e sem pagamento</span><b style="color:var(--a4)">${semNada(L).length}</b><small>${brk(sum(semNada(L),r=>r.s))}</small></button>
    <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>`;
   $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
   const I=consItems(L);
@@ -662,26 +673,78 @@ window.carregarArquivos=carregarArquivos;
 const deArquivos=(list,rot)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,get:async()=>f}));
 async function abrir(cands,origem){try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou. Verifique a internet.');$('srcStatus').textContent='Lendo a planilha…';const r=await carregarArquivos(cands,origem);toast(r.linhas+' matrículas carregadas de '+r.arquivo)}catch(err){status();toast(err.message||'Não consegui ler a planilha.')}}
 async function* walk(dir,depth,path){for await(const [name,h] of dir.entries()){if(name.startsWith('.'))continue;if(h.kind==='directory'){if(depth<6)yield* walk(h,depth+1,path+name+'/')}else if(/\.(xlsx|xlsm|xls)$/i.test(name)&&!name.startsWith('~$'))yield {name,path:path+name,get:()=>h.getFile()}}}
-/* a pasta escolhida fica lembrada neste navegador (só a referência, no IndexedDB; nenhum dado) */
+/* ---------- pasta lembrada: abre sozinho com a última leitura e grava tudo (navegador + JSON na pasta) ---------- */
+const ARQ_JSON='painel_leste_gc10k_dados.json';
 const idb={
   open(){return new Promise((res,rej)=>{const r=indexedDB.open('gc10k_leste',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
   async get(k){try{const d=await this.open();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}},
-  async set(k,v){try{const d=await this.open();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+  async set(k,v){try{const d=await this.open();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
+  async del(k){try{const d=await this.open();await new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}
 };
-let PASTA=null;
-function botoesPasta(pendente){$('btnReabrir').hidden=!pendente;if(pendente)$('btnReabrir').textContent='Reabrir pasta "'+PASTA.name+'"';$('btnPasta').textContent=PASTA?'Trocar pasta':'Conectar pasta'}
-async function lerPastaH(h){const c=[];try{for await(const x of walk(h,0,''))c.push(x)}catch(e){}await abrir(c,{rotulo:'Pasta '+h.name,nome:h.name});botoesPasta(false)}
+let PASTA=null,PASTA_RW=false,SIG='';
+const acionAt=()=>{try{return +localStorage.getItem('acionGC10k_at')||0}catch(e){return 0}};
+const setAcionAt=v=>{try{localStorage.setItem('acionGC10k_at',String(v))}catch(e){}};
+const dtHora=iso=>{const d=new Date(iso);return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+function botoesPasta(pendente){$('btnReabrir').hidden=!pendente;if(pendente&&PASTA)$('btnReabrir').textContent='🔄 Atualizar da pasta "'+PASTA.name+'"';$('btnPasta').textContent=PASTA?'Trocar pasta':'Conectar pasta';$('btnEsquecer').hidden=!PASTA}
+async function permissao(h,pedir){
+  for(const mode of ['readwrite','read']){try{if(await h.queryPermission({mode})==='granted'){PASTA_RW=mode==='readwrite';return true}if(pedir&&await h.requestPermission({mode})==='granted'){PASTA_RW=mode==='readwrite';return true}}catch(e){}}
+  return false;
+}
+function mostrarReg(reg,origem){
+  ROWS=reg.rows;PUB=reg.rows;META={...reg.meta,origem:'Pasta '+reg.pasta+' · '+origem+' em '+dtHora(reg.salvoEm)};
+  $('sheet').classList.remove('vazio');afterLoad();
+}
+async function lerJSON(h){try{const fh=await h.getFileHandle(ARQ_JSON);return JSON.parse(await (await fh.getFile()).text())}catch(e){return null}}
+let tGrava=null;
+function agendarJSON(){clearTimeout(tGrava);tGrava=setTimeout(gravarJSON,1200)}
+async function gravarJSON(){
+  if(!PASTA||!PASTA_RW||!ROWS.length)return false;
+  const ult=await idb.get('ultimo');
+  const reg={v:1,app:'leste-gc10k',sig:(ult&&ult.sig)||SIG,salvoEm:(ult&&ult.salvoEm)||new Date().toISOString(),pasta:PASTA.name,rows:ROWS,meta:(ult&&ult.meta)||META,acion:ACION,acionAt:acionAt()};
+  try{const fh=await PASTA.getFileHandle(ARQ_JSON,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(reg));await w.close();return true}catch(e){return false}
+}
+/* acionamentos: vale a versão gravada por último (navegador ou arquivo da pasta) */
+function sincAcion(fileReg){
+  const fAt=fileReg&&fileReg.acionAt||0,lAt=acionAt();
+  if(fileReg&&fileReg.acion&&fAt>lAt){ACION=fileReg.acion;try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}setAcionAt(fAt);if(ROWS.length)render();return 'arquivo'}
+  if(lAt>fAt)agendarJSON();
+  return 'local';
+}
+async function lerPastaH(h,pedir,forcar){
+  if(!(await permissao(h,pedir))){botoesPasta(true);return false}
+  botoesPasta(false);$('srcStatus').innerHTML='<span class="dot"></span>Conferindo a pasta <b>'+esc(h.name)+'</b>…';
+  const c=[];try{for await(const x of walk(h,0,''))c.push(x)}catch(e){toast('Não consegui abrir a pasta gravada. Use Trocar pasta.');status();return false}
+  const fl=[];for(const x of c){try{const f=await x.get();fl.push(f.name+'|'+f.size+'|'+f.lastModified)}catch(e){}}
+  SIG=fl.filter(n=>!n.startsWith(ARQ_JSON)).sort().join('\n');
+  const ult=await idb.get('ultimo'),arq=await lerJSON(h);
+  if(!forcar&&ult&&ult.sig===SIG&&ult.rows){mostrarReg(ult,'nada mudou desde a leitura');sincAcion(arq);return true}
+  if(!forcar&&arq&&arq.v===1&&arq.sig===SIG&&arq.rows){await idb.set('ultimo',{...arq,acion:undefined});mostrarReg(arq,'leitura gravada na pasta');sincAcion(arq);return true}
+  await abrir(c,{rotulo:'Pasta '+h.name,nome:h.name});
+  if(!ROWS.length)return false;
+  const reg={v:1,sig:SIG,salvoEm:new Date().toISOString(),pasta:h.name,rows:ROWS,meta:META};
+  await idb.set('ultimo',reg);sincAcion(arq);
+  const ok=await gravarJSON();
+  META.origem='Pasta '+h.name+' · lida agora';status();
+  toast('Leitura gravada neste navegador'+(ok?' e na pasta ('+ARQ_JSON+')':'')+'. Na próxima vez o painel abre sozinho.');
+  return true;
+}
 $('btnPasta').onclick=async()=>{
   if(!window.showDirectoryPicker){$('inDir').click();return}
-  let dir;try{dir=await window.showDirectoryPicker({id:'gc10k_leste',mode:'read'})}catch(e){if(e.name!=='AbortError')$('inDir').click();return}
-  PASTA=dir;await idb.set('pasta',dir);lerPastaH(dir);
+  let dir;try{dir=await window.showDirectoryPicker({id:'gc10k_leste',mode:'readwrite'})}catch(e){if(e.name!=='AbortError')$('inDir').click();return}
+  PASTA=dir;await idb.set('pasta',dir);lerPastaH(dir,true,true);
 };
-$('btnReabrir').onclick=async()=>{if(!PASTA)return;try{if(await PASTA.requestPermission({mode:'read'})!=='granted'){toast('O navegador não liberou a leitura da pasta.');return}}catch(e){toast('Não foi possível acessar a pasta. Use Conectar pasta.');return}lerPastaH(PASTA)};
+$('btnReabrir').onclick=()=>{if(PASTA)lerPastaH(PASTA,true,false)};
+$('btnEsquecer').onclick=e=>duploClique(e.currentTarget,'Confirmar: esquecer a pasta?',async()=>{await idb.del('pasta');await idb.del('ultimo');PASTA=null;location.reload()});
 async function autoPasta(){
   if(/[?&]gerador=1(&|$)/.test(location.search))return;
-  const h=await idb.get('pasta');if(!h||!h.queryPermission)return;PASTA=h;
-  try{if(await h.queryPermission({mode:'read'})==='granted'){lerPastaH(h);return}}catch(e){PASTA=null;return}
-  botoesPasta(true);$('srcStatus').innerHTML='<span class="dot warn"></span>Última pasta: <b>'+esc(h.name)+'</b> · clique em <b>Reabrir pasta</b> para o navegador liberar a leitura.';
+  const ult=await idb.get('ultimo');
+  if(ult&&ult.rows)mostrarReg(ult,'última leitura gravada');
+  const h=await idb.get('pasta');if(!h||!h.queryPermission){return}
+  PASTA=h;botoesPasta(false);
+  if(await permissao(h,false)){await lerPastaH(h,false,false);return}
+  botoesPasta(true);
+  if(!ult)$('srcStatus').innerHTML='<span class="dot warn"></span>Última pasta: <b>'+esc(h.name)+'</b> · clique em <b>Atualizar da pasta</b> para o navegador liberar a leitura.';
+  else toast('Mostrando a última leitura gravada. Para conferir arquivos novos, clique em Atualizar da pasta.');
 }
 $('inDir').onchange=e=>{const fl=e.target.files;if(!fl.length)return;const raiz=(fl[0].webkitRelativePath||'').split('/')[0]||'pasta';abrir(deArquivos(fl),{rotulo:'Pasta '+raiz,nome:raiz});e.target.value=''};
 $('btnArquivo').onclick=()=>$('inFile').click();
@@ -741,6 +804,8 @@ $('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();openList({
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
 $('btnConsXls').onclick=xlsCons;
+$('consStats').onclick=e=>{if(!e.target.closest('#csSemPag'))return;const R=semNada(filtered());if(!R.length){toast('Nenhuma acionada sem retorno e sem pagamento.');return}
+  openList({t:'Acionadas sem retorno e sem pagamento',sub:'Acionamento registrado, nenhum retorno e nenhum pagamento na base depois da data do acionamento · acionadas há mais tempo primeiro',f:r=>R.includes(r),o:(a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s,lvl:'#B42318',semPag:true})};
 function abrirProj(mc){const vi=mIx();openList({t:'Projeção de '+MESES_L[vi]+' · '+(mc||'todos os macro clusters'),sub:'Média arrecadada nos 3 meses anteriores x arrecadado no mês · maior projeção primeiro',f:r=>!mc||r.mc===mc,o:(a,b)=>m3(b)-m3(a),lvl:'#123A7A',proj:true})}
 $('tProj').onclick=e=>{const tr=e.target.closest('tr[data-mc],tfoot tr');if(!tr)return;abrirProj(tr.dataset.mc||'')};
 $('tProj').onkeydown=e=>{const tr=e.target.closest('tr[data-mc]');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirProj(tr.dataset.mc)}};
