@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.2 — 22/12/2026
+
+- Leste - Público Municipal: link **‹ Voltar à introdução** no topo, como nos outros painéis.
+
 ## 2.13.1 — 22/12/2026
 
 - Painel `/municipal/` passa a se chamar **Leste - Público Municipal** (título, cabeçalho, botão da introdução e Excel).
