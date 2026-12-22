@@ -90,6 +90,7 @@ a.porta:hover{transform:translateY(-3px);box-shadow:0 16px 36px var(--sombra)}
 a.porta:focus-visible{outline:3px solid var(--azul-claro);outline-offset:3px}
 .porta.leste{--cor:#2A60B8}
 .porta.lagos{--cor:#0E3373}
+.porta.municipal{--cor:#1FA597}
 .etq{font:500 11.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .porta h3{margin:0;letter-spacing:.04em;font-size:clamp(24px,3vw,30px);line-height:1.1;color:var(--marinho);text-wrap:balance}
 .porta ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
@@ -136,12 +137,13 @@ a.porta::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;z-in
   background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.75) 50%,transparent 100%);
   transform:translateX(-120%) skewX(-12deg);animation:topoBrilho 8s ease-in-out 3s infinite}
 a.porta.lagos::after{animation-delay:4.2s}
+a.porta.municipal::after{animation-delay:8.4s}
 a.porta:hover{background:rgba(255,255,255,.78)}
 .pergunta h2{text-transform:uppercase;letter-spacing:.08em}
 .pergunta p{text-transform:uppercase;letter-spacing:.06em;font-size:13px}
 a.porta h3{color:#123A7A;letter-spacing:.08em;font-size:clamp(24px,3vw,32px)}
 a.porta .abrir{padding-top:9px;font-size:12.5px}
-.portas{width:100%;max-width:760px;justify-self:center;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.portas{width:100%;max-width:1100px;justify-self:center;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 a.porta .abrir{color:#2A60B8;border-top:1px dashed rgba(18,58,122,.25);justify-content:center;width:100%}
 a.porta:focus-visible{outline:3px solid #4A86D2}
 /* caixinha transparente com detalhe azul */
@@ -189,6 +191,12 @@ a.porta h3{font-family:'Montserrat','IBM Plex Sans','Segoe UI',Arial,sans-serif;
     <a class="porta lagos" href="top100/" aria-label="Abrir painel Interior">
       <div>
         <h3>INTERIOR</h3>
+      </div>
+    </a>
+
+    <a class="porta municipal" href="municipal/" aria-label="Abrir painel Público Municipal">
+      <div>
+        <h3>PÚBLICO MUNICIPAL</h3>
       </div>
     </a>
   </nav>

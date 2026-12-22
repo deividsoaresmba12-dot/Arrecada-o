@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.13.0 — 22/12/2026
+
+- Novo painel **Público Municipal** em `/municipal/` e botão na introdução. Abre vazio e lê a pasta do computador (Base Cadastral, Faturas de ciclo, Acomp. de Arrecadação R1/R4 e Saldo de contas; CSV, Excel e ZIP), tudo no navegador.
+- Faturamento por ciclo (grupo 76 somado), arrecadação por mês do arquivo (R1 + R4; `R4-N` = mês N), separação **vigente x recuperado** pelo vencimento, débito pelo Saldo_total.
+- Meta prevista do mês (média ponderada dos 3 últimos meses fechados) x arrecadado até a data do último pagamento; entradas do dia por agrupamento (FATURAO); filtros de ano, mês, cidade e agrupamento; botão **Salvar HTML com estes dados** para o retrato com números.
+
 ## 2.12.0 — 16/12/2026
 
 - Painel Interior: a **meta recuperável do mês** passa a ser automática (sai o botão "Definir meta com esta base"). Toda matrícula com saldo vencido no mês entra na meta; se outra vencer numa base mais nova, entra também, e quem paga continua na meta.

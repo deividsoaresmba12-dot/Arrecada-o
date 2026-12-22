@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Público Municipal · Faturamento e Arrecadação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+/* Layout: moldura marinho; cabeçalho em degradê; barra de fonte/pasta + filtros; 7 cartões; 2 gráficos; tabelas empilhadas */
+:root{
+  --preto:#05050D; --marinho:#123A7A; --azul:#2A60B8; --azul-claro:#4A86D2; --cinza:#F2F2F2;
+  --laranja:#E8710A; --laranja-texto:#C2560C;
+  --card:#ffffff; --muted:#5b6578; --line:#d9dee6; --soft:#EEF4F8; --trilho:#DCE6EE; --on-dark:#ffffff; --on-dark-muted:#b9c6d8;
+  --crit:#B42318; --alta:#E8710A; --media:#F2B53A; --baixa:#4A86D2; --reg:#123A7A;
+  --sans:'IBM Plex Sans','Segoe UI',Arial,sans-serif; --mono:'IBM Plex Mono',Consolas,monospace;
+  color-scheme:light;
+}
+html{background:#DCE4EF}
+body{background:linear-gradient(180deg,#DCE4EF 0%,#E9EEF5 100%);background-color:#DCE4EF;color:var(--preto);font-family:var(--sans);font-size:15px;line-height:1.45}
+.wrap{max-width:1360px;margin:0 auto;padding-block:16px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sheet{background:var(--cinza);border-radius:12px;padding:18px;display:grid;gap:18px;border:1px solid #c9d4e3;box-shadow:0 10px 30px rgba(18,58,122,.10)}
+header.band{background:linear-gradient(135deg,#0e3373 0%,#184a96 60%,#2560b4 100%);color:var(--on-dark);border-radius:8px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;border-bottom:4px solid var(--azul-claro)}
+header h1{font-weight:700;font-size:clamp(18px,2.1vw,26px);letter-spacing:.01em;margin:0;line-height:1.1;text-wrap:balance}
+header h1 span{color:var(--on-dark-muted);font-weight:600}
+.sub{font-size:12.5px;color:var(--on-dark-muted);letter-spacing:.06em;text-transform:uppercase;margin-top:4px}
+.ref{text-align:right}
+.ref b{display:block;font-size:22px;letter-spacing:.03em}
+.ref small{color:var(--on-dark-muted);font-size:12px}
+.bar-top{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.src{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.src .st{flex:1 1 320px;min-width:0;font-size:13px;color:var(--muted)}
+.src .st b{color:var(--preto)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--azul-claro);vertical-align:middle}
+.dot.ok{background:#1f8a70}.dot.warn{background:var(--laranja)}
+.src .msg{flex:1 1 100%;font-size:13px}
+.src .msg.err{color:var(--laranja-texto);font-weight:600}
+.btn{font:600 13px var(--sans);letter-spacing:.03em;border-radius:6px;padding:9px 14px;cursor:pointer;border:1px solid var(--marinho);background:var(--marinho);color:#fff;flex:0 0 auto}
+.btn:hover{background:var(--azul)}
+.btn.ghost{background:#fff;color:var(--marinho)}
+.btn.ghost:hover{background:var(--soft)}
+.btn:disabled{opacity:.55;cursor:wait}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.filters label{display:grid;gap:4px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:0;flex:1 1 200px}
+.filters select,.filters input{font:500 15px var(--sans);padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--preto);width:100%}
+select:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--azul-claro);outline-offset:1px}
+.active-filter{font-size:13px;color:var(--muted);flex:1 1 100%}
+.active-filter b{color:var(--preto)}
+.kpis{--kb-azul:var(--marinho);--kb-lilas:var(--azul-claro);--kb-trilho:var(--trilho);--kb-fundo:var(--card);--kb-rot:var(--preto);--kb-val:var(--muted);border:1px solid var(--line);border-radius:8px;
+  background:var(--kb-fundo);border-left:16px solid var(--kb-azul);padding:16px 22px 14px 26px;display:grid;gap:14px}
+.kb-row{display:grid;gap:7px}
+.kb-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;align-items:baseline}
+.kb-l{font-size:19px;font-weight:700;color:var(--marinho);letter-spacing:.01em}
+.kb-l small{font-size:14px;font-weight:500;color:var(--kb-val);letter-spacing:0}
+.kb-v{font-size:16px;color:var(--kb-val);font-variant-numeric:tabular-nums}
+.kb-v b{font-size:22px;font-weight:700;color:var(--marinho);margin-left:4px}
+.kb-track{height:22px;background:var(--kb-trilho);position:relative;overflow:hidden}
+.kb-track i{position:absolute;inset:0 auto 0 0;display:block}
+.kb-track i.m1{background:var(--kb-azul)} .kb-track i.m2{background:var(--kb-lilas)}
+.kb-wrap{position:relative;outline:none}
+.kb-acc{height:24px;border-radius:0;background:var(--kb-trilho);overflow:hidden}
+.kb-acc i.m2{border-radius:0;background:linear-gradient(90deg,#0e3373 0%,#2A60B8 45%,#4A86D2 78%,#86B6EC 100%);overflow:hidden;transform-origin:left center;animation:kbCresce 1.1s cubic-bezier(.2,.8,.2,1) both;box-shadow:inset 0 -3px 6px rgba(0,0,0,.12)}
+.kb-acc i.m2::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.38) 45%,transparent 70%);transform:translateX(-100%);animation:kbBrilho 3.2s ease-in-out 1.2s infinite}
+.kb-pct{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#fff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.kb-mk{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed rgba(255,255,255,.7);pointer-events:none}
+.kb-mk span{position:absolute;bottom:2px;left:4px;font-size:9.5px;font-style:normal;color:rgba(255,255,255,.85);font-weight:600}
+.kb-mk.fora{border-left-color:rgba(18,58,122,.45)} .kb-mk.fora span{color:var(--marinho)}
+.kb-wrap:hover .kb-acc,.kb-wrap:focus-visible .kb-acc{box-shadow:0 0 0 3px rgba(74,134,210,.25)}
+.kb-wrap:hover i.m2,.kb-wrap:focus-visible i.m2{filter:brightness(1.08) saturate(1.1)}
+.kb-wrap::before{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,4px);background:var(--marinho);color:#fff;font-size:12px;font-weight:500;padding:7px 11px;border-radius:7px;white-space:nowrap;box-shadow:0 8px 20px rgba(18,58,122,.25);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:5}
+.kb-wrap:hover::before,.kb-wrap:focus-visible::before{opacity:1;transform:translate(-50%,0)}
+@keyframes kbCresce{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes kbBrilho{0%{transform:translateX(-100%)}60%,100%{transform:translateX(220%)}}
+@media (max-width:600px){.kb-wrap::before{white-space:normal;width:min(300px,86vw)}.kb-mk span{display:none}}
+@media (prefers-reduced-motion:reduce){.kb-acc i.m2,.kb-acc i.m2::after{animation:none}}
+.kb-obs{font-size:12px;color:var(--kb-val)}
+.kb-foot{display:flex;flex-wrap:wrap;gap:6px 26px;border-top:1px solid var(--kb-trilho);padding-top:10px;font-size:14px;color:var(--kb-val)}
+.kb-foot span{white-space:nowrap}
+@media (max-width:600px){.kb-foot span{white-space:normal}}
+.kb-foot b{color:var(--kb-rot);font-weight:600;font-variant-numeric:tabular-nums}
+.kb-foot .click{cursor:pointer;border-bottom:1px dashed var(--kb-val)}
+.kb-foot .click:hover{color:var(--kb-azul)}
+.kb-foot .click:focus-visible{outline:3px solid var(--kb-lilas);outline-offset:2px}
+@media (max-width:520px){.kpis{border-left-width:8px;padding:14px 14px 12px 16px}.kb-l{font-size:16px}.kb-v{font-size:14px}.kb-v b{font-size:18px}}
+.kpi{border-radius:8px;padding:12px 14px;display:grid;gap:2px;align-content:start}
+.kpi.dark{background:var(--marinho);color:var(--on-dark)}
+.kpi.light{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--azul-claro)}
+.kpi .lbl{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.kpi.dark .lbl{color:var(--on-dark-muted)} .kpi.light .lbl{color:var(--muted)}
+.kpi .val{font-weight:700;font-size:clamp(19px,1.6vw,24px);font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.kpi.light .val{color:var(--marinho)}
+.kpi .note{font-size:12px}
+.kpi.dark .note{color:var(--on-dark-muted)} .kpi.light .note{color:var(--muted)}
+.meter{height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--on-dark-muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.panel.dark{background:var(--marinho);border-color:var(--azul);color:var(--on-dark)}
+.ph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px;border-bottom:2px solid var(--azul-claro);padding-bottom:6px}
+.ph h2{font-weight:700;font-size:17px;letter-spacing:.04em;text-transform:uppercase;margin:0;text-wrap:balance;color:var(--marinho)}
+.panel.dark .ph h2{color:#fff}
+.ph span{font-size:12px;color:var(--muted)}
+.panel.dark .ph span{color:var(--on-dark-muted)}
+.chartbox{position:relative;height:300px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{background:var(--marinho);color:#fff;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:8px;white-space:nowrap}
+th.n,td.n{text-align:right}
+td{padding:7px 8px;white-space:nowrap;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:nth-child(even) td{background:#f7f8fa}
+tbody tr:hover td{background:var(--soft)}
+td.name{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.mono{font-family:var(--mono);font-size:12.5px}
+tfoot td{font-weight:700;border-top:2px solid var(--marinho);background:var(--soft)}
+.pill{display:inline-block;font:700 11px var(--sans);letter-spacing:.05em;padding:3px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+.p-CRÍTICA{background:var(--crit)} .p-ALTA{background:var(--alta)} .p-MÉDIA{background:var(--media);color:var(--preto)} .p-BAIXA{background:var(--baixa)} .p-REGULAR{background:var(--reg)}
+.bar{height:8px;background:var(--trilho);border-radius:4px;min-width:70px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--azul)}
+.pct-low{color:var(--crit);font-weight:600} .pct-mid{color:var(--laranja-texto);font-weight:600} .pct-ok{color:var(--marinho);font-weight:600}
+.prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.pc{border-radius:8px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-top:5px solid;display:grid;gap:4px;align-content:start}
+.pc.CRÍTICA{border-top-color:var(--crit)} .pc.ALTA{border-top-color:var(--alta)} .pc.MÉDIA{border-top-color:var(--media)} .pc.BAIXA{border-top-color:var(--baixa)} .pc.REGULAR{border-top-color:var(--reg)}
+.pc h3{margin:0;font-size:16px;letter-spacing:.05em;color:var(--marinho)}
+.pc .big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--marinho)}
+.pc .crit{font-size:12px;color:var(--muted)}
+.pc .acao{font-size:13px;border-top:1px dashed var(--line);padding-top:6px}
+.summary ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:15px}
+.summary li::marker{color:var(--on-dark-muted)}
+.summary b{color:#fff;font-weight:700}
+.gaps{font-size:13px;color:var(--muted)}
+.gaps ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+.gaps b{color:var(--preto)}
+.empty{padding:16px;text-align:center;color:var(--muted)}
+.pc{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.pc:hover{box-shadow:0 6px 16px rgba(18,58,122,.16);transform:translateY(-1px)}
+.pc:focus-visible{outline:3px solid var(--azul-claro);outline-offset:2px}
+.pc .ver{font-size:12.5px;font-weight:700;color:var(--azul);letter-spacing:.02em}
+dialog#dlg{border:0;border-radius:10px;padding:0;width:min(1280px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--preto);background:var(--cinza);overflow:auto;overscroll-behavior:contain}
+dialog#dlg::backdrop{background:rgba(5,5,13,.6)}
+.dh{position:sticky;top:0;z-index:2;background:var(--marinho);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:6px solid var(--lvl,var(--azul-claro))}
+.dh h2{margin:0;font-size:19px;letter-spacing:.04em}
+.dh p{margin:2px 0 0;font-size:12.5px;color:var(--on-dark-muted)}
+.dh .x{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:6px;font:600 14px var(--sans);padding:7px 12px;cursor:pointer;flex:0 0 auto}
+.dh .x:hover{background:rgba(255,255,255,.12)}
+.db{padding:14px 16px 18px;display:grid;gap:12px}
+.dstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:760px){.dstats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ds{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.ds .l{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ds .v{font-size:17px;font-weight:700;color:var(--marinho);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dtools input{font:500 14px var(--sans);padding:7px 10px;border:1px solid var(--line);border-radius:6px;flex:1 1 220px;min-width:0;background:#fff;color:var(--preto)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font:600 12.5px var(--sans);background:#fff;color:var(--preto);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip.on{background:var(--marinho);border-color:var(--marinho);color:#fff}
+.chip:focus-visible,.dh .x:focus-visible{outline:3px solid var(--azul-claro);outline-offset:1px}
+.sa{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px}
+.sa::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.s-zero{color:var(--crit)} .s-parou{color:var(--laranja-texto)} .s-irreg{color:var(--laranja)} .s-parcial{color:#9a6b00} .s-ok{color:var(--marinho)} .s-acima{color:#1f8a70}
+.spark{display:inline-flex;gap:2px;vertical-align:middle}
+.spark i{width:7px;height:14px;border-radius:2px;background:var(--trilho)}
+.spark i.p{background:var(--azul-claro)} .spark i.n{background:#f3c7a8}
+.dnote{font-size:12.5px;color:var(--muted)}
+.dnote b{color:var(--preto)}
+#dTab th{position:sticky;top:0;z-index:1}
+#dTab tfoot td{position:sticky;bottom:0;z-index:1}
+dialog#dlg[open]{display:flex;flex-direction:column;overflow:hidden;height:calc(100vh - 32px)}
+dialog#dlg .dh{flex:0 0 auto}
+.db{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.db>*{flex:0 0 auto}
+.dtable{flex:1 1 auto!important;min-height:120px;display:flex;overflow:hidden}
+.dtable .tw{flex:1;min-height:0;overflow:auto}
+.dnote summary{cursor:pointer;font-weight:600;color:var(--azul)}
+.dnote div{margin-top:6px}
+@media (max-height:560px),(max-width:600px){dialog#dlg[open]{display:block;overflow:auto;height:auto}.db{display:grid}.dtable{display:block;overflow:visible}.dtable .tw{overflow-x:auto}#dTab th,#dTab tfoot td{position:static}}
+.kpi.click{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.kpi.click:hover{box-shadow:0 6px 16px rgba(18,58,122,.16);transform:translateY(-1px)}
+.kpi.click:focus-visible{outline:3px solid var(--azul-claro);outline-offset:2px}
+.kpi.cad{border-top-color:var(--laranja)}
+.kpi.cad .val{color:var(--laranja-texto)}
+.kpi .go{font-weight:700;color:var(--azul)}
+.pc.cadt{border-top-color:var(--laranja)}
+.pc.cadt .big{color:var(--laranja-texto)}
+.rclick{cursor:pointer}
+#tCls tbody tr.rclick:hover td{background:var(--soft)}
+#tCls tr.rclick:focus-visible{outline:3px solid var(--azul-claro);outline-offset:-3px}
+#tCls .go{color:var(--azul);font-weight:700}
+.tag.aj{border-color:#c9d6e3;background:var(--soft);color:var(--azul)}
+.tag{display:inline-block;border:1px solid #f0c9a8;background:#fdf1e7;color:#7a3a08;border-radius:4px;padding:1px 6px;font-size:11.5px;margin:1px 3px 1px 0;white-space:nowrap}
+@media (max-width:520px){.chartbox{height:240px}.ref{text-align:left}.sheet{padding:12px}}
+.bar-top{gap:8px;padding:8px 12px}
+.src{padding-bottom:8px;gap:6px 10px}
+.src .st{font-size:12px}
+.bar-top .btn{padding:6px 11px;font-size:12px}
+.filters{gap:8px 14px;align-items:center}
+.filters label{display:flex;align-items:center;gap:8px;flex:1 1 260px;font-size:10.5px;white-space:nowrap}
+.filters select,.filters input{padding:5px 8px;font-size:13.5px;min-width:0;flex:1}
+.active-filter{flex:0 1 auto;font-size:12px}
+.pch{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dl{width:30px;height:30px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--marinho);cursor:pointer;flex:0 0 auto;padding:0}
+.dl:hover{background:var(--soft);border-color:var(--azul-claro)}
+.dl:focus-visible{outline:3px solid var(--azul-claro);outline-offset:1px}
+.dl:disabled{opacity:.5;cursor:wait}
+.pctm{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--marinho);color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50;max-width:calc(100vw - 32px)}
+#prioTop .pc{padding:8px 12px;gap:2px;border-top-width:4px}
+#prioTop .pc h3{font-size:14px}
+#prioTop .pc .big{font-size:19px}
+#prioTop .pc .crit,#prioTop .pc .ver{display:none}
+#prioTop .pc .acao{font-size:12.5px;padding-top:4px}
+#prioTop .dl{width:26px;height:26px}
+.ms{position:relative;display:flex;align-items:center;gap:8px;flex:1 1 230px;min-width:0}
+.ms-lbl{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.ms-btn{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:6px;font:500 13.5px var(--sans);padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--preto);cursor:pointer;text-align:left}
+.ms-btn .ms-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-btn.on{border-color:var(--azul-claro);background:var(--soft);font-weight:600}
+.ms-btn:focus-visible{outline:3px solid var(--azul-claro);outline-offset:1px}
+.ms-pop{position:absolute;top:calc(100% + 4px);left:0;width:max(100%,min(320px,calc(100vw - 32px)));z-index:30;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(18,58,122,.18);padding:8px;display:grid;gap:6px}
+.ms-pop[hidden]{display:none}
+.ms-q{font:14px var(--sans);padding:6px 8px;border:1px solid var(--line);border-radius:6px;width:100%;color:var(--preto);background:#fff}
+.ms-acts{display:flex;gap:12px}
+.ms-acts button{font:600 12px var(--sans);color:var(--azul);background:none;border:0;cursor:pointer;padding:2px 0}
+.ms-acts button:hover{text-decoration:underline}
+.ms-list{max-height:280px;overflow:auto;display:grid;align-content:start}
+.ms-opt{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:4px;font-size:13px;cursor:pointer}
+.filters .ms-opt{display:flex;gap:8px;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--preto);flex:0 0 auto}
+.ms-opt:hover{background:var(--soft)}
+.ms-opt input{accent-color:var(--marinho);width:15px;height:15px;flex:0 0 auto;margin:0}
+.ms-opt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-opt em{font-style:normal;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.ms-vazio{padding:8px;color:var(--muted);font-size:13px}
+.brand{display:flex;align-items:center;gap:18px;min-width:0;flex:1 1 520px;flex-wrap:wrap}
+.logo-box{padding:4px 2px;display:grid;justify-items:center;flex:0 0 auto}
+.logo-box img{display:block;width:185px;height:auto}
+@media (max-width:600px){.logo-box img{width:150px}}
+.logo-sup{font:600 10.5px/1 var(--sans);letter-spacing:.34em;margin-right:-.34em;color:#0027BD;white-space:nowrap}
+.brand-txt{border-left:1px solid rgba(255,255,255,.35);padding-left:18px;min-width:0;flex:1 1 300px}
+.ref-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.aegea{background:#fff;border-radius:8px;padding:6px 10px;display:grid;place-items:center}
+.aegea img{display:block;width:96px;height:auto}
+@media (max-width:600px){.brand-txt{border-left:0;padding-left:0}}
+.dot{--glow:rgba(74,134,210,.6);animation:pulso 2.4s ease-out infinite}
+.dot.ok{--glow:rgba(31,138,112,.6)}
+@keyframes pulso{0%{box-shadow:0 0 0 0 var(--glow)}70%{box-shadow:0 0 0 8px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:600 11.5px var(--sans);padding:4px 9px;border:0;background:#fff;color:var(--azul);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--marinho);color:#fff}
+.seg button:focus-visible{outline:3px solid var(--azul-claro);outline-offset:-2px}
+.pnote{font-size:12px;color:var(--muted);margin-top:8px}
+.pnote b{color:var(--preto)}
+#btnResumo{background:#E8710A;border-color:#E8710A}
+#btnResumo:hover{background:#C2560C}
+#btnResumo .ico{font-weight:700}
+.kb-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.kb-card{border-radius:8px;padding:12px 16px;color:#fff;display:grid;gap:2px}
+.kb-card.fat{background:var(--marinho)} .kb-card.arr{background:var(--azul-claro)} .kb-card.sal{background:var(--laranja-texto)} .kb-card.ven{background:#B42318}
+.kb-card .lbl{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;opacity:.85}
+.kb-card .val{font-size:clamp(20px,2vw,26px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kb-card .note{font-size:12px;opacity:.9}
+.kb-card .note b{font-size:13px}
+.seg .sd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.seg button.on .sd{box-shadow:0 0 0 1.5px #fff}
+.crit-leg{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.crit-leg p{margin:0 0 6px}
+.cl-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cl-tit{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--marinho)}
+.cl-sub{font-size:11.5px;color:var(--muted)}
+.cm{display:grid;gap:6px}
+.cm-row{display:grid;grid-template-columns:120px minmax(110px,1fr) 34px minmax(120px,1fr) minmax(130px,1fr) minmax(180px,1.4fr);align-items:center;gap:10px;padding:0 14px}
+.cm-th{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding-bottom:2px}
+.cm-lin{background:linear-gradient(90deg,var(--bg),#fff 70%);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;min-height:44px;cursor:pointer;transition:box-shadow .15s,transform .15s}
+.cm-lin:hover{box-shadow:0 4px 14px rgba(18,58,122,.12);transform:translateX(2px)}
+.cm-lin:focus-visible{outline:3px solid var(--azul-claro);outline-offset:2px}
+.cm-nivel{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;letter-spacing:.05em;color:var(--c)}
+.cm-nivel i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.cm-v{font-size:14px;font-weight:700;color:var(--preto);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cm-v em{display:none;font-style:normal;font-size:10.5px;font-weight:600;color:var(--muted);margin-right:6px}
+.cm-na{color:#a8b0bd;font-weight:500}
+.cm-con{justify-self:center;font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--c);border:1px solid var(--c);background:#fff;border-radius:999px;padding:0 7px;line-height:17px}
+.cm-bar{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px}
+.cm-trk{height:8px;border-radius:4px;background:var(--trilho);overflow:hidden}
+.cm-trk b{display:block;height:100%;background:var(--c);border-radius:4px}
+.cm-bar strong{font-size:14px;color:var(--preto);font-variant-numeric:tabular-nums}
+.cm-bar small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
+.cl-obs{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;color:var(--muted);background:var(--soft);border-radius:6px;padding:7px 10px}
+.cl-obs b{color:var(--preto)}
+.cl-i{flex:0 0 auto;width:16px;height:16px;border-radius:50%;background:var(--azul);color:#fff;font:700 11px/16px var(--sans);text-align:center;font-style:italic}
+@media (max-width:900px){.cm-th{display:none}.cm-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 12px;gap:6px 12px}.cm-nivel{grid-column:1/-1}.cm-con{display:none}.cm-v{white-space:normal;font-size:13px}.cm-v em{display:block}.cm-bar{grid-column:1/-1}.cm-na{display:none}}
+.crit-leg,.cm,.cm-row>*{min-width:0}
+#tipPr{position:fixed;z-index:60;max-width:320px;background:#fff;color:var(--preto);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(18,58,122,.22);padding:10px 12px;font-size:12.5px;line-height:1.45;pointer-events:none}
+#tipPr[hidden]{display:none}
+#tipPr::after{content:"";position:absolute;left:var(--ax,50%);bottom:-7px;width:12px;height:12px;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+#tipPr.emb::after{bottom:auto;top:-7px;transform:translateX(-50%) rotate(225deg)}
+#tipPr .tp-h{display:inline-block;color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;letter-spacing:.05em}
+#tipPr .tp-h.p-MÉDIA{color:var(--preto)}
+#tipPr .tp-m{color:var(--muted);font-size:11.5px;margin:4px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tipPr .tp-l{font-weight:700;font-size:11.5px;color:var(--marinho)}
+#tipPr ul{margin:2px 0 0;padding-left:16px}
+#tipPr .tp-n{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+#tipPr .tp-n b{color:var(--preto)}
+.pill.tp{cursor:help}
+.pill.tp:focus-visible{outline:2px solid var(--azul-claro);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---- paleta mais neutra (menos azul) ---- */
+.kb-card .kb-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.kb-card .dl-ven{width:28px;height:28px;background:rgba(255,255,255,.95);border-color:rgba(255,255,255,.6);color:#B42318;flex:0 0 auto;margin:-4px -6px 0 0}
+.kb-card .dl-ven:hover{background:#fff;border-color:#fff}
+.kb-card .dl-ven:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.kb-card.click{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.kb-card.click:hover{box-shadow:0 8px 20px rgba(180,35,24,.3);transform:translateY(-2px)}
+.kb-card.click:focus-visible{outline:3px solid #f3b0a9;outline-offset:2px}
+.kb-card .go{display:block;margin-top:4px;font-size:12px;font-weight:700;opacity:.95}
+.brand-txt{display:flex;align-items:center;gap:8px 22px;flex-wrap:nowrap}
+.brand-txt .tt{min-width:0;flex:0 1 auto;width:max-content;max-width:340px}
+.brand-txt .tt .sub{line-height:1.45}
+@media (max-width:900px){.brand-txt{flex-wrap:wrap}.brand-txt .tt{width:auto;max-width:100%}}
+.brand-txt .reg{font-size:clamp(26px,3.3vw,42px);font-weight:700;color:#fff;letter-spacing:.03em;line-height:1;border-left:2px solid rgba(255,255,255,.55);padding-left:20px;white-space:nowrap}
+@media (max-width:600px){.brand-txt .reg{border-left:0;padding-left:0}}
+header.band{background:linear-gradient(135deg,#1d4a8c 0%,#2c66b3 60%,#4A86D2 100%);border-bottom-color:#9fc0ea}
+.ph{border-bottom:1px solid #d5dde8}
+.ph h2{color:#1F2A3C}
+th{background:#EEF2F7;color:#33415C;border-bottom:2px solid #c9d4e3}
+tfoot td{border-top:2px solid #9aa8bc;background:#F6F8FB}
+.panel.dark{background:#1F2A3C;border-color:#1F2A3C}
+.kpis{border-left-width:6px;border-left-color:#4A86D2}
+.kb-l{color:#1F2A3C}
+.pc h3,#prioTop .pc h3{color:#1F2A3C}
+.pc .big,.kb-v b{color:#1F2A3C}
+.ds .v{color:#1F2A3C}
+.dh{background:#1F2A3C}
+.seg button.on{background:#33415C}
+.chip.on{background:#33415C;border-color:#33415C}
+
+/* ---- acréscimos: painel público municipal ---- */
+.filters .busca{display:flex;align-items:center;gap:8px;flex:1 1 230px;min-width:0}
+.filters .busca span{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.filters .busca input{flex:1;min-width:0;font:500 13.5px var(--sans);padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--preto)}
+.cids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.cid{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--azul-claro);border-radius:8px;padding:12px 14px;display:grid;gap:6px;align-content:start;cursor:pointer;transition:box-shadow .15s,transform .15s;text-align:left;font:inherit;color:inherit}
+.cid:hover{box-shadow:0 6px 16px rgba(18,58,122,.16);transform:translateY(-1px)}
+.cid:focus-visible{outline:3px solid var(--azul-claro);outline-offset:2px}
+.cid.on{border-top-color:var(--laranja);box-shadow:0 0 0 2px var(--laranja) inset}
+.cid.off{opacity:.55}
+.cid .ct{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cid h3{margin:0;font-size:16px;letter-spacing:.05em;color:#1F2A3C}
+.cid .qt{font-size:12px;color:var(--muted);white-space:nowrap}
+.cid .lin{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.cid .lin b{color:var(--preto);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cid .pbar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:2px}
+.cid .pbar .trk{height:10px;background:var(--trilho);border-radius:5px;overflow:hidden;position:relative}
+.cid .pbar .trk i{display:block;height:100%;background:linear-gradient(90deg,#123A7A,#4A86D2);border-radius:5px}
+.cid .pbar strong{font-size:16px;font-variant-numeric:tabular-nums}
+.cid .deb{border-top:1px dashed var(--line);padding-top:6px;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.cid .deb b{color:var(--laranja-texto);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cid .go{font-size:12px;font-weight:700;color:var(--azul)}
+.hm td.v{text-align:right;font-variant-numeric:tabular-nums}
+.hm td.v.z{color:#a8b0bd}
+.hm th.mes{text-align:right}
+.hm td.cidn{font-weight:700}
+.dtools .btn{padding:7px 12px;font-size:12.5px}
+#dTab th.sort{cursor:pointer}
+#dTab th.sort:hover{text-decoration:underline}
+#dTab th.sort.on::after{content:" ▼";font-size:9px}
+.st-s{font-size:12px;font-weight:600}
+.st-s.Ativa{color:#1f8a70}.st-s.Inativa{color:var(--muted)}.st-s.Cortada,.st-s.Corte{color:var(--crit)}
+.tf-tag{font-size:11.5px;color:var(--muted)}
+.cid .acts{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+.cid .fbtn{font:700 12px var(--sans);color:var(--azul);background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
+.cid .fbtn:hover{background:var(--cinza)} .cid .fbtn:focus-visible{outline:3px solid var(--azul-claro)}
+.cid.on .fbtn{border-color:var(--laranja);color:var(--laranja-texto)}
+dialog#dlgC{border:0;border-radius:10px;padding:0;width:min(1280px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 32px);box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--preto);background:var(--cinza);overflow:auto;overscroll-behavior:contain}
+dialog#dlgC::backdrop{background:rgba(5,5,13,.6)}
+#dlgC .db{padding:14px 16px;display:grid;gap:12px}
+#dlgC .ctools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+#cTab td.dpos{color:#B3261E;font-weight:700} #cTab td.dneg{color:var(--azul)}
+#cTab tr.rclick{cursor:pointer} #cTab tr.rclick:hover td{background:#EAF1FB}
+#cTab tfoot td{font-weight:700;background:#EEF2F8;border-top:2px solid var(--line)}
+#cTab .dbar{display:flex;align-items:center;gap:6px;min-width:110px} #cTab .dbar .bar{flex:1}
+.spark i.h{background:#9DB8E0}
+#cTab td.name{white-space:normal;max-width:340px;min-width:220px;overflow:visible;text-overflow:clip} #cTab .spark i{width:6px}
+#cGraf .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#cGraf .ph h3{margin:0;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#1F2A3C}
+#cGraf .gw{position:relative;width:100%}
+#cGraf .leg{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+#cGraf .leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#cGraf .ph h3 .sub{font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:6px} #cGNota .neg{color:#B42318} #cGNota .posv{color:#1f8a70}
+#cGHm{overflow-x:auto}
+#cGHm table{border-collapse:separate;border-spacing:3px;width:100%;font-size:12px}
+#cGHm th{font-weight:600;color:var(--muted);font-size:11.5px;padding:2px 4px;text-align:center;white-space:nowrap}
+#cGHm th.nm,#cGHm td.nm{text-align:left;max-width:300px;min-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:#1F2A3C;padding-right:8px}
+#cGHm td.q{height:30px;min-width:52px;border-radius:4px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:11px}
+#cGHm td.tt{text-align:right;font-weight:700;white-space:nowrap;padding-left:8px}
+#cGHm tr.rclick{cursor:pointer} #cGHm tr.rclick:hover td.nm{color:var(--azul);text-decoration:underline}
+#cMs{flex:0 0 auto;width:240px;min-width:0} #cMs .ms-pop{min-width:240px}
+.pbar{height:6px;background:#E3E8F0;border-radius:4px;overflow:hidden;margin-top:6px;max-width:520px}
+.pbar i{display:block;height:100%;width:0;background:var(--azul);transition:width .15s}
+.pasta-det{margin-top:6px;font-size:12.5px} .pasta-det summary{cursor:pointer;color:var(--azul);font-weight:600}
+.pasta-det ul{margin:6px 0 0 18px;padding:0;max-height:260px;overflow:auto} .pasta-det li{margin:2px 0}
+.pasta-det .mut{color:var(--muted)} .pasta-av li{color:#8A4B00}
+.meta-box{background:#EEF8F6;border:1px solid #CDEBE5;border-radius:8px;padding:10px 14px 9px;display:grid;gap:6px}
+.meta-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px}
+.meta-l{font-size:13px;font-weight:700;color:#14315F;letter-spacing:.02em}.meta-l small{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+.meta-v{font-size:14px;color:#4b5567;font-variant-numeric:tabular-nums}.meta-v b{font-size:20px;color:#14315F;margin-left:6px}
+.meta-track{position:relative;height:12px;background:#D6E3EA;border-radius:7px;overflow:visible}
+.meta-track i{position:absolute;inset:0 auto 0 0;background:#1FA597;border-radius:7px;animation:kbCresce 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:left center}
+.meta-mk{position:absolute;top:-4px;bottom:-4px;width:2px;background:#14315F;border-radius:1px}
+.meta-n{font-size:12px;color:#4b5567;line-height:1.5}.meta-n b{color:#14315F}.meta-n b.up{color:#1f8a70}.meta-n b.down{color:#B42318}
+.meta-n .mk-l{display:inline-block;width:2px;height:11px;background:#14315F;vertical-align:-1px;margin-left:2px}
+.spark i.r{background:#8B5CC7}
+.spark i.rs{box-shadow:inset 0 -5px 0 #8B5CC7}
+.dia-top{display:grid;grid-template-columns:minmax(220px,1fr) minmax(200px,1fr) 2.2fr;gap:12px;align-items:stretch;margin-bottom:10px}
+@media (max-width:900px){.dia-top{grid-template-columns:1fr}}
+.dia-k{background:#EEF8F6;border:1px solid #CDEBE5;border-radius:8px;padding:10px 14px}
+.dia-k .l{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#14315F}
+.dia-k .v{font-size:24px;font-weight:700;color:#14315F;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.dia-k .n{font-size:12px;color:#4b5567}
+.dia-g{position:relative;min-height:130px;height:140px}
+.dsel{font:inherit;font-weight:600;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--marinho)}
+
+#vazioBox{display:none}
+body.vazio #vazioBox{display:block}
+body.vazio .sheet>section:not(.bar-top):not(#vazioBox){display:none}
+body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="sheet">
+<header class="band">
+  <div class="brand">
+    <div class="logo-box"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIoAAAAxCAYAAAAFijHSAAAO20lEQVR4nO2deZQdRRXGf/1mJpOZhCwsiYQlQUACkRDXo7iAIIuiHkVU3CIugEbBXcQFjyACIqjoERdQUDlu8aBxAxfCLjtRkBAWgRACBEgiM0MymeXzj6/a6enX/V73ey/heHzfOX2Y1OuqW111q+rWvV8VkSTaKIWJwPbAamDwaa7LFkPl6a7A/yAOAb4ATHq6K1ISUVOZ2zNKKUTAXkA/8EDqtwowLfy9HhhN5KkAI4l3OwAl3onTku/EmIyVch0wFPKl5UYhXRm/R0BPKGctMJz9abXRnlHKYS/g18A5wIRE+nzgd8Bd4fkTsDdu308DSxlr6wrwU+AreBmrAIuAB4HTsMIAbAWcASwHlgHXA69g/MywLbAEWAXcD9wAvAfoDb9vHcq8G7gT+CdwVJBbCm1FKY4IOAZ4DNgXOCCkbQ/8GI/kD4UnAr6NO30C1cvURKA7/L0dcDhwGfBWYC7ulwXAm4DPA28AbgHOyqhXL/Ar4ETgj8DpwEfwLHIa8A7gq1hBfg2cBBxU9uM7y2b4P8Ys4Ajg4+G/H8OdezgwAyvRjVhJ7gaeSfUykEQUnvnAFOD9wGJsA90JdIX0LuAerAAvzinnBjxLdYW6LAx1OQzPft/ES86VwM7AscDvGb/01UR7RimGCE/pA8DfgPNxBz8H2BPoA/4V0i7Co/ZNwNFkG5GxTQHwPuBm4ImQ90BgKnAr8DPgc8BtwA+DnFpG6SBeoqbgZbI3/Du2ffqw0u1GbSWuQltRimEq8Hq8XJyAl4IpwEuwgkwG5gCPYpuhE9sYN+POmx7S4k7eNqTPAA4F5gGnAi8EXgDsgDvzMjzDLMS2ynnA7Br17MBL1lNYITYCzw2/RXgJ3JlqQ7wu2opSDPOAnYALsK1wA3Ap7tTf4nb8DLBN+G0IK8pNuIOnYBtiBzzt7xHSDw7vLgnlXoX9My/FinJSKHspsALbHUmFi7FdKPNo4C3AJSHPLcDxwOuAmcB78XJ0XukWkNR+6j8LJd0paZKkSnheLWmppB0kvVTSMkmPh+ceSYeFvN2SzpG0WtJaSY9IulDSFEnnS7pU0sRQZq+kr4TfZ0paIumhUN4qSWdLihL12kbS4lDmo5JWSjovlBdJmiHpL5LWSHoilHFq+I5SbdD2oxTDDnjULkukTQJ2x4bnIDZ25+ERvwK4jzFjMV4SZuFd060hzzxsZK5IlLsjXqpuw9vb+Xh2Wg38A89AMTrxzDMF2xzr8DY56SuZFGRvjbfgdwCbSn5/W1HaKIa2jdJGIbQVpY1CaCtKG4XQVpQ2CqGtKG0UQltR2iiEMkHBLuyqnoJd2ROwom3CruK+8KT36D1UK+QGSgSkcMxiK+wTmBDqMop9ChsSsrP4HK1AB+XaKuaFDFMyphLkdKTSRmiMR9KD26wXt1nMi9mE41YDFPSpFPn4bhxW3w8HwXbHMYpe7EoeBB7HEdNbcHziasZogseHPBXcaJuAk4GH68iNgF2B/XEMZE8cp5jOmKI8hR1RKxKyl9GAQ6lOPQ7GofmiM3CsJGtD/W4PzyZqK04H8Frc1klcjSPLReu7C+auPA875GbhgdaF+2U9jvcsx0HDK7GzLr9uNdy2kaTnSPpdcAEPqT6GJD0WXM97Brf05ZJGE+/0S5pbR+5MSWdKul/SQCp/HgZld/f3JD1D413dzTwdkr5YsA5pDEvqk933SyUdLKmrhqwJsps+iVFJ3yr4PVtLOlnSfXI716vzsBxWuFnSEUF+Ztl5Anvl+Maaoi2SgfvleMdVqfRaitIr6TWSlquxjonxgKT95ThLqxRlpIn6xNgo6cuSpufIalRRKvKgvlqNt9smSefKg7RKRtZUOgM4Bfgejm80itnAT4BnFXx/F0zO+TlmeTVDBt4Z+AUOz3fXeXdzIIu7Cq7LiZip1kzbJtGByVOLMe0hr93yOLUxujB56sc4vjQOaRulBzO3Pkh+A/fjoNZdeB2eDTwfcyzSmJZTRhIRDrp9B9MLs+ym+OPuwcGyNaGuu2G7qTcjz3aYCrgSc1hbHdR6ArdBFjqAZ2BqQlbHHYkDfN+keQP8lcDZQVYaCvKfxDbJAO6n2VgxsnAg5uq+C7dzKGm8bXCEpKdypqVlko6VNDVMdcl83ZIOl3RlTv4kkktPJGmOpJuUPWUOy0vYNyTNk5eB5BRckdfl4yTdoWw76tEgo1GbJWvpGZH0U41RDrKeKNT5h7KdksbfJM1KySq79Owo6YqMsiXp35IukekQk1N1mylpkaRb5b7NwpmSOmNZSaG7ynyGNJ6SdJrqN3Yk8yOOkzs3D0lFeba8rua99w1J+8idVaszI0k7S/qapCczyvql3FitVpR6yhfJdtcJqh4IGyTtl3q/jKJEkj4rD6Y07pd0VJCdV8dI0my5bzdmlLFR0iFx/uTIvCDjYzbKs8jEOg2SbtgXSbotQ7g0pijbSro450NXSXqDpJ4ScpG0lWwspj/8cY0RibakosRPj6TrMr7z06n3yijK9pLWZ5TZLxOpOlW8bh9Vdj9cpUByio3ZZ2M/QXI9HcGE3ouwQ60oRvDefBG2KbIwAfgk5qGmnUsPYEb7b7AzrQz6gDOB61LpW2Nuak/J8lqFjfhIRRrzaMxojzDtcWoqfQjbmNdQ3EG3AbgQt3fajpuLfWhUwrMfbswkVuOdT39BgUkIO4kWAQ9l/H4U8NGM9AeBD2DOZxnPbRLrgc8y3ukW4Q9Of+OWQoTbM43JDZY3GfNg07iO7A6vh7V4t7M+lT4NHxHpqOBRtoDxp8eEO+sfJQUmIeCv+EBUXyK9BytQ2upeh5XkUqwkUYMPeEa7OlX+XGzxN3UGtwlknVUeykgrgmfig2dJDAN/wV7yRrAUnzhMohMf+5jUibVzt9QLEdawRkd1jFGscOcAn2Is3pDeem/CW7w/hzzdeC/fqA8kwtzQAxJpvXiJvY3Wb5WL4BUZaffSWF12odol0IfDF41ut58ErsVtlBxMcwiK0oP3/En049hJKxp0I3AujtfkHWW8DB8hiJeLmdjxVusMSz1kzRy70rzyN1KPA6heKkbxYbLkYbCi2I7xZ5/Btkbp8zoJCJ8uPDaVvi0wscLY0cUk1lDekKyF1diJlzctfhsfnkoivgWg0SdLUVrlDY3rV6uOEZ66DwO+S/UMEDsPGxmMvVRvAoaptjHKIr30gFecztgLmhQqWn9BjHDDHAP8iGoj7kQ87T3RYrlp5HkjyyLCYYK3ka2QFWxDHIqN6LTcIeCXZBu4ReWnMUpzs2VE9k6pAtb4EcZvfyMcym+10Sdsg1yIFSbZeAtwnOEsym3Fy6KRHVwWIrwbyDo0XgSXAN+n8QE5SLVSdND4LgrcP1lhmA3ASCfW7rWMjxXMwCMiayoqi5jk1Ic76kzMMZmXeKcHOA5b7TdgZbkGc1xahQgf8WzEJmgFhAflBfj46WNNlLUe91vSL9SD+2x5E+XuzVh8KMY6YKgTd95KYJ/EjxXG1tZm0I0vjBnGp/Jjg+sY4A+MdxjNxLPNAZjUtLBJ2VmoFT1tpqzk1jz5+2B4+nEA8WwcoGyWWPUAHkxJ23IyHnxLaewbu4GXZ6Q/CAxUMEtsBdVT2UK8BDWKTnwoehHwbnwNRIxr8Xa5L5VnDxxF3omxNbeVTyuV5Hbgi5it94eMd0bxIDkaeBW2V35Pa9h391JtuE7Eh9vTG5OiWICZiEmFH8UKPlDBGn8j1Z22N6blNWqrHIpvC+rECvd14EWJ3y/CM0jagDoUe1Yb/WDI3oW0EsLXXH0JK8rngEdS70SYgngx3t3Uo0GWwWPYC5su7xDsICvbZ92Y05K2UWJKyWDcgFdQbY9sBXw4CC6DCr4O4gzG+2emAz/AvgwwN+JU7EtIoguPwpMoP6N14mXteuwHip8bQ3p6S9ks4uVnBSYOJZ1dFTyLvnkzyB3FM2/auTYVc1zKugFejMMqaS7Qw8DlwH+jx5HMT8jihFwu6YUaz0GpFYk8Ur4iIgtD8pUO0xJ55kq6PuPdUUk/kzS/oOxIjhDfHfImnwclvaBAGc1EjxdIuivjO5ZLOlDFIs1loscd8pUXWVgiaa8CMifI1NMVOeV8SqHt053855wM/5J0jMbu3Uh3UEyIPlcm69bCWknPSpUxXyZGpTEcPuK9Mik5lpWWPUnSJ5TP8f2yiofdG1WUikyNyBpsD0t6t9wxaXJTo4qCzJNdlSFvWKZ5HKmxdkvKjLlDp8vErixcp8Q9KukO30vSvTkfK7kzPyJpX0l7hPdfJV8Uk6cg6bLyyNX7KV+zJY/MEyW9LOSfG/4+QdLtOXUelhlgZfg0jSpKrCwnK5sINCw3/idlNuAbZa5PUoHLKkpXKG8gq8EC7pH0dUlHS3qbpOMl/US1+2ulrIT/lZnVKEfIxwtqYUhmktU7EnCLvBQkUYuF/xJJ19YpczjI7lM22Sb53uWqnr02p6IgM+wvUD7FMIkBjT8p0AgLf7qks1TsOE0RPCLprUrNwOndwAjmM7yd2g6h+DK7SWRb2MJG6rvI5qPk4RrgnZjkk0e86QiyJ1PbSLwWG8V5BOjNhXU4JPGnLSjvC5gINtBkWY/isERV+2dtG4ewpbsv9g+kt821EF8PtRhfOvdPqp1c9baI92IL/BQcCynD2RjBlvrp+HRfKz27ZfAwvov2u9jfkffNrdou9+PdzpF4O9tfomzhGNti7L5YSoavJ+9IaRzEewfwauA1WHF2JN8nsRJvsy/GCjYY3l3D+PD3Bup3/gD2TyzBW8yDsF8n72ruAayUsfybCsgoCuGR9nfGvl3YY1kLG/EN0pfhLfLLcGgkibVUD6LVQVYyrcisPIIdevFFxPvjYzRzyKaArsf3z12PY3BX4HbMVLCid7hNZeyKyn0wT2RKKPg+TJi5A9MI0jPQLKrZc6so3pHd2BE0C5+l3QO7+4fxyL0LN+xqPDI2x/8aZSpe7pLYQLFodyXkn4F9SDuFtIew/2VF6v1pVAf3BvBMXRTxnbLbYF/UHNxmXaGs1Xhgr8fKWrfNyl72Fx80TwaOFNK3JCHo6ZTdDJIxoVbGneohORPG8ku12X8AoKg4L2BOpXAAAAAASUVORK5CYII=" alt="Águas do Rio" width="138" height="49"></div>
+    <div class="brand-txt">
+      <div class="tt"><h1>ACOMPANHAMENTO</h1>
+      <div class="sub">Base municipal · Faturamento e arrecadação por cidade</div></div>
+      <div class="reg">PÚBLICO MUNICIPAL</div>
+    </div>
+  </div>
+  <div class="ref-wrap"><div class="ref"><small>Mês de referência</small><b id="refMes">—</b><small id="refNote"></small></div></div>
+</header>
+
+<section class="bar-top" aria-label="Fonte dos dados e filtros">
+  <div class="src">
+    <div class="st" id="srcStatus"></div>
+    <button class="btn" id="btnPasta" type="button" title="Escolha a pasta com as faturas, a arrecadação, o saldo e o cadastro (CSV, Excel ou ZIP)">📂 Abrir pasta</button>
+    <button class="btn ghost" id="btnSalvarHtml" type="button" title="Baixa este painel em HTML já com os dados que estão carregados agora (abre sem precisar ler a pasta de novo)">💾 Salvar HTML com estes dados</button>
+    <button class="btn ghost" id="btnArqs" type="button" title="Escolha os arquivos (pode marcar vários)">Escolher arquivos</button>
+    <button class="btn ghost" id="btnArquivo" type="button">Abrir planilha atualizada</button>
+    <input type="file" id="inPasta" webkitdirectory="" directory="" multiple="" hidden="">
+    <input type="file" id="inArqs" accept=".csv,.txt,.xlsx,.xlsm,.zip" multiple="" hidden="">
+    <button class="btn ghost" id="btnBase" type="button" hidden="">Voltar à base publicada</button>
+    <button class="btn" id="btnXls" type="button" hidden="">⤓ Baixar Excel do filtro</button>
+    <input type="file" id="inFile" accept=".csv,.xlsx,.xls" hidden="">
+    <div class="msg" id="srcMsg" hidden=""></div>
+  </div>
+  <div class="filters">
+    <div class="ms" id="msAno"></div>
+    <div class="ms" id="msMes"></div>
+    <div class="ms" id="msCid"></div>
+    <div class="ms" id="msFa"></div>
+    <label class="busca"><span>Busca</span><input id="fBusca" placeholder="Matrícula ou cliente" autocomplete="off"></label>
+    <button class="btn" id="btnReset" type="button">Limpar filtros</button>
+    <div class="active-filter" id="activeFilter"></div>
+  </div>
+</section>
+
+<section class="panel" id="vazioBox">
+  <h2 style="margin:0 0 8px">Nenhuma pasta aberta</h2>
+  <p style="margin:0 0 10px;max-width:820px">Este painel <b>abre vazio</b>: nenhum dado fica no GitHub. Clique em <b>📂 Abrir pasta</b> e escolha a pasta do seu computador com os arquivos do Público Municipal. Tudo é lido <b>só no seu navegador</b>, nada é enviado.</p>
+  <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6">
+    <li><b>Base Cadastral</b> (Excel com NUM_LIGACAO, CIDADE e FATURAO): define as matrículas.</li>
+    <li><b>Fatura de ciclo</b> (CSV ou ZIP com os meses passados; grupo 76 é somado).</li>
+    <li><b>Acomp. de Arrecadação R1 e R4</b> (CSV ou ZIP; R4-1 = janeiro … R4-11 = novembro, R4 sem número = mês vigente).</li>
+    <li><b>Saldo de contas – Vencido</b> (Excel): débito em aberto, juros e multa.</li>
+  </ul>
+  <p class="pnote" style="margin:0">Use Chrome ou Edge. Para enviar os números a alguém, depois de abrir a pasta use <b>💾 Salvar HTML com estes dados</b> (o arquivo contém dados de clientes: compartilhe só internamente e não suba para o GitHub).</p>
+</section>
+
+<section class="kpis" id="kpis"></section>
+
+<section class="panel" id="secDia">
+  <div class="ph"><h2 id="diaTit">Entradas do dia por agrupamento</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center">Dia <select id="diaSel" class="dsel"></select></label><button class="btn ghost" id="diaXls" type="button" hidden="">Baixar Excel</button></div></div>
+  <div id="diaBody"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2>Visão por cidade</h2><span>Clique na cidade para ver faturado x arrecadado por secretaria · botão “Filtrar” filtra o painel</span></div>
+  <div class="cids" id="cids"></div>
+</section>
+
+<section class="grid2">
+  <div class="panel"><div class="ph"><h2>Faturamento x Arrecadação</h2><span>Mensal · R$ · Δ em R$ mil vs mês anterior</span></div><div class="chartbox"><canvas id="cCol" aria-label="Gráfico mensal de faturamento e arrecadação"></canvas></div><div class="pnote" id="colNota"></div></div>
+  <div class="panel"><div class="ph"><h2>Por cidade</h2><div class="seg" id="segCid" role="group" aria-label="Medida por cidade"><button type="button" data-m="fa" class="on">Fat. x Arrec.</button><button type="button" data-m="d">Débito em aberto</button></div></div><div class="chartbox"><canvas id="cCid" aria-label="Gráfico por cidade"></canvas></div><div class="pnote" id="cidNota"></div></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2>Resumo por cidade</h2><span>Clique em uma linha para ver as matrículas</span></div>
+  <div class="tw"><table id="tCid"></table></div>
+</section>
+
+<section class="panel" id="secFa">
+  <div class="ph"><h2>Por agrupamento de fatura</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="seg" id="segFaOrd" role="group" aria-label="Ordenar agrupamentos"><button type="button" data-v="D" class="on">Débito em aberto</button><button type="button" data-v="S">Fat. – Arrec.</button><button type="button" data-v="F">Faturado</button></div><button class="btn ghost" id="btnFaAll" type="button">Ver todos</button></div></div>
+  <div class="tw"><table id="tFa"></table></div>
+  <div class="pnote">Agrupamento = coluna FATURAO da planilha (a fatura agrupada de cada secretaria/órgão). Clique em uma linha para ver as matrículas.</div>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2>Mês a mês por cidade</h2><div class="seg" id="segHm" role="group" aria-label="Medida mês a mês"><button type="button" data-m="f" class="on">Faturado</button><button type="button" data-m="a">Arrecadado</button><button type="button" data-m="p">% arrecadado</button><button type="button" data-m="n">Matrículas faturadas</button></div></div>
+  <div class="tw"><table id="tHm" class="hm"></table></div>
+  <div class="pnote" id="hmNota"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2>Prioridade de cobrança</h2><span>Clique na caixa para ver as matrículas · ícone baixa em Excel</span></div>
+  <div class="prio" id="prio"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><h2 id="topTit">Top 20 matrículas</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="seg" id="segTopOrd" role="group" aria-label="Ordenar por"><button type="button" data-v="d" class="on">Débito em aberto</button><button type="button" data-v="f">Faturado</button><button type="button" data-v="s">Fat. – Arrec.</button></div><div class="seg" id="segTop" role="group" aria-label="Filtrar por prioridade"><button type="button" data-v="" class="on">Todas</button><button type="button" data-v="CRÍTICA"><i class="sd" style="background:var(--crit)"></i>Crítica</button><button type="button" data-v="ALTA"><i class="sd" style="background:var(--alta)"></i>Alta</button><button type="button" data-v="MÉDIA"><i class="sd" style="background:var(--media)"></i>Média</button><button type="button" data-v="REGULAR"><i class="sd" style="background:var(--reg)"></i>Regular</button></div></div></div>
+  <div class="tw"><table id="tTop"></table></div>
+</section>
+
+<section class="panel dark summary">
+  <div class="ph"><h2>Resumo executivo</h2><span>Gerado a partir do filtro atual</span></div>
+  <ul id="resumo"></ul>
+</section>
+
+<section class="panel gaps">
+  <div class="ph"><h2>Critérios e observações</h2><span>Leia antes de apresentar</span></div>
+  <div id="gaps"></div>
+</section>
+</div></div>
+<div id="toast" role="status" hidden=""></div>
+
+<dialog id="dlgC" aria-labelledby="cTit">
+  <div class="dh"><div><h2 id="cTit">—</h2><p id="cSub"></p></div><button class="x" id="cClose" type="button">Fechar ✕</button></div>
+  <div class="db">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="ms" id="cMs"></div><span style="font-size:12px;color:var(--muted)">Marque um ou mais meses para ver o faturado x arrecadado só deles (o débito em aberto é sempre o saldo atual).</span></div>
+    <div class="dstats" id="cStats"></div>
+    <div class="panel" id="cGraf" style="padding:12px 14px">
+      <div class="ph"><h3 id="cGTit">Δ faturado – arrecadado por agrupamento</h3>
+        <div class="seg" id="segCG" role="group" aria-label="Tipo de gráfico"><button type="button" data-v="m" class="on">Mês a mês</button><button type="button" data-v="p">% pago</button><button type="button" data-v="fa">Fat x Arrec.</button></div></div>
+      <div class="leg" id="cGLeg"></div>
+      <div class="gw" id="cGW"><canvas id="cGC" role="img" aria-label="Gráfico do delta faturado menos arrecadado"></canvas></div>
+      <div class="pnote" id="cGNota"></div>
+    </div>
+    <div class="ctools"><label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600"><input type="checkbox" id="cSo"> Só agrupamentos com saldo a pagar (Δ positivo)</label>
+      <div style="display:flex;gap:8px"><button class="btn ghost" id="cFiltrar" type="button">Filtrar o painel por esta cidade</button><button class="btn" id="cXls" type="button" hidden="">Baixar Excel</button></div></div>
+    <div class="panel" style="padding:0"><div class="tw"><table id="cTab"></table></div></div>
+    <details class="dnote"><summary>Como ler esta tabela</summary><div>Δ = faturado – arrecadado no período selecionado. <b style="color:#B3261E">Vermelho</b> = faturou mais do que pagou (falta pagar); <span style="color:var(--azul)">azul</span> = pagou mais do que o faturado no período (geralmente quitação de contas antigas). "Meses": azul = pagou o mês, azul claro = pagou parte, bege = faturado sem pagamento, roxo = só recuperou contas atrasadas (de meses anteriores); a faixa roxa embaixo do quadrado indica que, além do mês, entrou recuperação de atrasado (aparece quando a pasta traz a data de vencimento). Clique em um agrupamento para ver as matrículas. Respeita os filtros de mês, situação e faturamento do painel.</div></details>
+  </div>
+</dialog>
+<dialog id="dlg" aria-labelledby="dTit">
+  <div class="dh"><div><h2 id="dTit">—</h2><p id="dSub"></p></div><button class="x" id="dClose" type="button">Fechar ✕</button></div>
+  <div class="db">
+    <div class="dstats" id="dStats"></div>
+    <div class="dtools"><input id="dBusca" placeholder="Buscar matrícula ou cliente nesta lista" autocomplete="off"><div id="dChips" style="display:flex;flex-wrap:wrap;gap:6px"></div><button class="btn" id="dXls" type="button" hidden="">⤓ Excel</button></div>
+    <div class="panel dtable" style="padding:0"><div class="tw" id="dTabWrap"><table id="dTab"></table></div></div>
+    <details class="dnote"><summary>Como ler esta lista</summary><div id="dNote"></div></details>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const SRC_HTML=(()=>{try{return '<!DOCTYPE html>\n'+document.documentElement.outerHTML;}catch(e){return '';}})();
+/* ---------- base publicada (base_municipal_02-12.csv, recebida em 10/12/2026) ---------- */
+const BASE=/*B0*/{"months":[],"rows":[]}/*B1*/;
+const META_BASE=/*M0*/{"file":"","origem":"nenhuma pasta aberta","quando":""}/*M1*/;
+
+/* ---------- utilitários ---------- */
+const $=id=>document.getElementById(id);
+const sum=a=>a.reduce((t,v)=>t+(+v||0),0);
+const R=v=>(v<0?'−':'')+'R$ '+Math.abs(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const R0=v=>'R$ '+Math.round(v||0).toLocaleString('pt-BR');
+const mil=v=>'R$ '+((v||0)/1e3).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' mil';
+const mi=v=>Math.abs(v)>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi':mil(v);
+const P=v=>(v==null||!isFinite(v))?'—':(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const N=v=>Math.round(v||0).toLocaleString('pt-BR');
+const fmtK=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?Math.round(v/1e3).toLocaleString('pt-BR')+' mil':N(v);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const semAcento=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'');
+const cap=s=>String(s).toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
+const CIDNOME={'SAO GONCALO':'São Gonçalo','MARICA':'Maricá','ITABORAI':'Itaboraí','TANGUA':'Tanguá','SAQUAREMA':'Saquarema','RIO DE JANEIRO':'Rio de Janeiro'};
+const cidN=c=>CIDNOME[c]||cap(c);
+const pctClass=p=>p==null||!isFinite(p)?'':p<.75?'pct-low':p<.95?'pct-mid':'pct-ok';
+const dtBR=d=>d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const ICON_DL='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+
+/* ---------- estado ---------- */
+let DATA=[], MONTHS=[], MES=[], REF=-1, PARCIAL=false, META={...META_BASE,published:true};
+const SEL={ano:new Set(),mes:new Set(),cid:new Set(),sit:new Set(),tf:new Set(),fa:new Set()};
+let IDX=[]; // índices de meses ativos no filtro
+const PRIOS=['CRÍTICA','ALTA','MÉDIA','REGULAR'];
+const LIM={c:50000,a:20000,m:5000};
+const CRIT={
+  'CRÍTICA':`% arrecadado abaixo de 50% ou débito em aberto ≥ R$ 50 mil`,
+  'ALTA':`% arrecadado de 50% a 74,9% ou débito em aberto ≥ R$ 20 mil`,
+  'MÉDIA':`% arrecadado de 75% a 94,9% ou débito em aberto ≥ R$ 5 mil`,
+  'REGULAR':`% arrecadado ≥ 95% e débito em aberto abaixo de R$ 5 mil`};
+const ACAO={
+  'CRÍTICA':'Cobrança formal à secretaria/prefeitura e negociação de débito',
+  'ALTA':'Contato com o gestor da unidade e envio de demonstrativo',
+  'MÉDIA':'Acompanhar o próximo pagamento e reenviar faturas em aberto',
+  'REGULAR':'Manter o acompanhamento mensal'};
+const PCOR={'CRÍTICA':'var(--crit)','ALTA':'var(--alta)','MÉDIA':'var(--media)','REGULAR':'var(--reg)'};
+
+function mesLbl(k){const s=String(k).trim();return s.charAt(0).toUpperCase()+s.slice(1);}
+
+let DIAMES='', DIAREC=false, DIA_SEL='', chDia=null;
+let LAST_BASE=null, LAST_META=null;
+function carregar(base,meta){
+  LAST_BASE=base; LAST_META=meta;
+  DIAMES=base.diaMes||''; DIAREC=!!base.diaRec; DIA_SEL='';
+  MONTHS=base.months.slice();
+  const raw=base.rows;
+  // meses com algum faturamento ou arrecadação
+  const tem=MONTHS.map((_,i)=>raw.some(d=>d.f[i]));
+  let last=-1; tem.forEach((t,i)=>{if(t)last=i;});
+  const usar=MONTHS.map((_,i)=>i<=last);
+  MONTHS=MONTHS.filter((_,i)=>usar[i]); MES=MONTHS.map(mesLbl);
+  DATA=raw.map(d=>({...d,f:d.f.filter((_,i)=>usar[i]),a:d.a.filter((_,i)=>usar[i]),...(d.r?{r:d.r.filter((_,i)=>usar[i])}:{})}));
+  // mês de referência = último mês com faturamento; parcial se faturou bem menos matrículas que o anterior
+  REF=-1; MONTHS.forEach((_,i)=>{if(DATA.some(d=>d.f[i]))REF=i;});
+  const nf=i=>i<0?0:DATA.filter(d=>d.f[i]).length;
+  PARCIAL=REF>0&&nf(REF)<.8*nf(REF-1);
+  META=meta;
+  anoPadrao(); SEL.cid.clear(); SEL.sit.clear(); SEL.tf.clear(); SEL.fa.clear(); $('fBusca').value='';
+  $('refMes').textContent=REF>=0?MES[REF].toUpperCase():'—';
+  status(); montarFiltros(); render();
+  document.body.classList.toggle('vazio',!DATA.length);
+}
+
+function status(){
+  const ok=META.published;
+  $('srcStatus').innerHTML=`<span class="dot ${ok?'':'ok'}"></span><b>${esc(META.file)}</b> · ${esc(META.origem)} · ${N(DATA.length)} matrículas · ${MES[0]||''}–${MES[MES.length-1]||''}${PARCIAL?' (último mês parcial)':''}`;
+  $('btnBase').hidden=ok;
+}
+
+/* ---------- cálculo por matrícula no período filtrado ---------- */
+function calc(d){
+  const F=sum(IDX.map(i=>d.f[i])), A=sum(IDX.map(i=>d.a[i]));
+  const pct=F?A/F:null, deb=d.aj||0;
+  let pr='REGULAR';
+  if((pct!=null&&pct<.5)||deb>=LIM.c) pr='CRÍTICA';
+  else if((pct!=null&&pct<.75)||deb>=LIM.a) pr='ALTA';
+  else if((pct!=null&&pct<.95)||deb>=LIM.m) pr='MÉDIA';
+  // últimos 3 meses fechados
+  const fim=PARCIAL?REF-1:REF, jan=[fim-2,fim-1,fim].filter(i=>i>=0);
+  const f3=sum(jan.map(i=>d.f[i])), a3=sum(jan.map(i=>d.a[i]));
+  let ult=-1; d.a.forEach((v,i)=>{if(v>0)ult=i;});
+  return {F,A,pct,pr,sa:F-A,jm:(d.j||0)+(d.mu||0),sem3:f3>0&&a3<=0,ult};
+}
+function passa(d,ign){
+  if(ign!=='cid'&&SEL.cid.size&&!SEL.cid.has(d.c))return false;
+  if(SEL.sit.size&&!SEL.sit.has(d.st))return false;
+  if(SEL.tf.size&&!SEL.tf.has(d.tf))return false;
+  if(SEL.fa.size&&!SEL.fa.has(d.fa||'(sem agrupamento)'))return false;
+  const q=semAcento($('fBusca').value.trim().toLowerCase());
+  if(q&&!(d.m.includes(q)||semAcento(d.n.toLowerCase()).includes(q)||semAcento((d.fa||'').toLowerCase()).includes(q)))return false;
+  return true;
+}
+function filtered(ign){return DATA.filter(d=>passa(d,ign));}
+function periodo(){
+  if(!IDX.length)return '—';
+  if(IDX.length===MONTHS.length)return `${MES[0]} a ${MES[MES.length-1]}`;
+  const cont=IDX.every((v,i)=>!i||v===IDX[i-1]+1);
+  return cont?(IDX.length===1?MES[IDX[0]]:`${MES[IDX[0]]} a ${MES[IDX[IDX.length-1]]}`):IDX.map(i=>MES[i]).join(', ');
+}
+
+/* ---------- multiselect ---------- */
+const MS={};
+function msMontar(id,rot,opcoes,set,todos,onCh){const go=onCh||(()=>render());
+  const box=$(id);
+  box.innerHTML=`<span class="ms-lbl">${rot}</span><button type="button" class="ms-btn" aria-haspopup="true" aria-expanded="false"><span class="ms-txt"></span><span aria-hidden="true">▾</span></button>
+  <div class="ms-pop" hidden><input class="ms-q" placeholder="Procurar" autocomplete="off"><div class="ms-acts"><button type="button" data-a="all">Marcar todos</button><button type="button" data-a="none">Limpar</button></div><div class="ms-list"></div></div>`;
+  const btn=box.querySelector('.ms-btn'), pop=box.querySelector('.ms-pop'), list=box.querySelector('.ms-list'), q=box.querySelector('.ms-q');
+  const desenha=()=>{const t=semAcento(q.value.toLowerCase());
+    const vis=opcoes.filter(o=>semAcento(o.l.toLowerCase()).includes(t));
+    list.innerHTML=vis.length?vis.map(o=>`<label class="ms-opt"><input type="checkbox" value="${esc(o.v)}" ${set.has(o.v)?'checked':''}><span>${esc(o.l)}</span>${o.n!=null?`<em>${N(o.n)}</em>`:''}</label>`).join(''):'<div class="ms-vazio">Nada encontrado</div>';};
+  const txt=()=>{const tot=opcoes.length, n=set.size, vazioTodos=n===0;
+    const t=vazioTodos||n===tot?'Todos':n===1?opcoes.find(o=>set.has(o.v))?.l:`${n} selecionados`;
+    btn.querySelector('.ms-txt').textContent=t; btn.classList.toggle('on',!(vazioTodos||n===tot));};
+  btn.onclick=e=>{e.stopPropagation();const ab=pop.hidden;document.querySelectorAll('.ms-pop').forEach(p=>p.hidden=true);document.querySelectorAll('.ms-btn').forEach(b=>b.setAttribute('aria-expanded','false'));pop.hidden=!ab;btn.setAttribute('aria-expanded',String(ab));if(ab){q.value='';desenha();q.focus();}};
+  pop.onclick=e=>e.stopPropagation();
+  q.oninput=desenha;
+  list.onchange=e=>{const v=e.target.value, o=opcoes.find(x=>String(x.v)===v); if(!o)return; e.target.checked?set.add(o.v):set.delete(o.v); txt(); go();};
+  box.querySelector('.ms-acts').onclick=e=>{const a=e.target.dataset.a;if(!a)return; set.clear(); if(a==='all'&&todos)opcoes.forEach(o=>set.add(o.v)); desenha(); txt(); go();};
+  MS[id]={txt,desenha}; txt();
+}
+document.addEventListener('click',()=>document.querySelectorAll('.ms-pop').forEach(p=>p.hidden=true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ms-pop').forEach(p=>p.hidden=true);});
+
+function contar(k){const c={};DATA.forEach(d=>c[d[k]]=(c[d[k]]||0)+1);return c;}
+const anoDe=i=>'20'+MONTHS[i].slice(-2);
+function anoPadrao(){const anos=[...new Set(MONTHS.map((_,i)=>anoDe(i)))];SEL.ano=new Set(anos.length>1&&REF>=0?[anoDe(REF)]:[]);SEL.mes=new Set(MONTHS.map((_,i)=>i).filter(i=>!SEL.ano.size||SEL.ano.has(anoDe(i))));}
+function montarMeses(){msMontar('msMes','Mês',MONTHS.map((m,i)=>({v:i,l:MES[i]+(i===REF&&PARCIAL?' (parcial)':'')})).filter(o=>!SEL.ano.size||SEL.ano.has(anoDe(o.v))),SEL.mes,true);}
+function montarFiltros(){
+  const ca={};MONTHS.forEach((_,i)=>{const a=anoDe(i);ca[a]=(ca[a]||0)+1;});
+  msMontar('msAno','Ano',Object.keys(ca).sort().reverse().map(a=>({v:a,l:a})),SEL.ano,false,()=>{SEL.mes=new Set(MONTHS.map((_,i)=>i).filter(i=>!SEL.ano.size||SEL.ano.has(anoDe(i))));montarMeses();render();});
+  montarMeses();
+  const cc=contar('c'); msMontar('msCid','Cidade',Object.keys(cc).sort((a,b)=>cc[b]-cc[a]).map(c=>({v:c,l:cidN(c),n:cc[c]})),SEL.cid,false);
+  const cf={};DATA.forEach(d=>{const k=d.fa||'(sem agrupamento)';cf[k]=(cf[k]||0)+1;}); if(Object.keys(cf).length>1)msMontar('msFa','Agrupamento',Object.keys(cf).sort((a,b)=>cf[b]-cf[a]).map(c=>({v:c,l:c,n:cf[c]})),SEL.fa,false); else $('msFa').innerHTML='';
+}
+function atualizaTxt(){Object.values(MS).forEach(m=>m.txt());}
+
+/* ---------- render ---------- */
+let CALC=new Map();
+function render(){
+  IDX=SEL.mes.size?[...SEL.mes].sort((a,b)=>a-b):MONTHS.map((_,i)=>i);
+  CALC=new Map(DATA.map(d=>[d,calc(d)]));
+  const rows=filtered();
+  const af=[];
+  if(IDX.length!==MONTHS.length)af.push(`Período <b>${esc(periodo())}</b>`);
+  if(SEL.cid.size)af.push(`Cidade <b>${[...SEL.cid].map(cidN).join(', ')}</b>`);
+  if(SEL.sit.size)af.push(`Situação <b>${[...SEL.sit].join(', ')}</b>`);
+  if(SEL.tf.size)af.push(`Faturamento <b>${[...SEL.tf].join(', ')}</b>`);
+  if(SEL.fa.size)af.push(`Agrupamento <b>${esc([...SEL.fa].join(', '))}</b>`);
+  if($('fBusca').value.trim())af.push(`Busca <b>${esc($('fBusca').value.trim())}</b>`);
+  $('activeFilter').innerHTML=af.length?'Filtro: '+af.join(' · '):`Sem filtros · ${N(rows.length)} matrículas · ${esc(periodo())}`;
+  kpis(rows); tabDia(); cidades(); charts(rows); tabCid(rows); tabFa(rows); tabHm(rows); prio(rows); tabTop(rows); resumo(rows); gaps(rows);
+}
+
+function metaBox(rows){
+  if(REF<1)return '';
+  const prev=[REF-3,REF-2,REF-1].filter(i=>i>=0), vals=prev.map(i=>sum(rows.map(d=>d.a[i]))), fats=prev.map(i=>sum(rows.map(d=>d.f[i])));
+  const pes=vals.map((_,k)=>k+1), meta=sum(vals.map((v,k)=>v*pes[k]))/sum(pes), am=sum(rows.map(d=>d.a[REF])), pct=meta?am/meta:0, tx=sum(fats)?sum(vals)/sum(fats):null;
+  const ate=String(META.ate||META.quando||''), m=ate.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  let dia='', ritmo=null; if(m){dia=`${m[1]}/${m[2]}`; const dm=new Date(+m[3],+m[2],0).getDate(); if(+m[2]-1===((MABR.indexOf(MONTHS[REF].slice(0,3)))))ritmo=Math.min(1,+m[1]/dm);}
+  const tend=vals.length>1&&vals[0]?(vals[vals.length-1]/vals[0]-1):null;
+  const fmt=v=>v>=1e6?mi(v):mil(v);
+  const tip=`Meta prevista ${R(meta)} · arrecadado ${R(am)} (${P(pct)}) · ${am>=meta?'meta atingida, '+R(am-meta)+' acima':'faltam '+R(meta-am)}`;
+  return `<div class="meta-box">
+    <div class="meta-h"><span class="meta-l">META PREVISTA NO MÊS x ARRECADADO${dia?' ATÉ '+dia:''} <small>· ${MES[REF]}${PARCIAL?' (parcial)':''}</small></span><span class="meta-v">${fmt(am)} de ${fmt(meta)} <b>${P(pct)}</b></span></div>
+    <div class="kb-wrap" tabindex="0" data-tip="${esc(tip)}"><div class="meta-track" role="img" aria-label="${esc(tip)}"><i style="width:${Math.min(100,pct*100)}%"></i>${ritmo!=null?`<span class="meta-mk" style="left:${ritmo*100}%" title="Dias corridos do mês até ${dia}: ${P(ritmo)}"></span>`:''}</div></div>
+    <div class="meta-n">Meta = média ponderada do arrecadado nos 3 últimos meses (o mais recente pesa mais): ${prev.map((i,k)=>`${MES[i]} <b>${fmt(vals[k])}</b> <span style="color:var(--muted)">(peso ${pes[k]})</span>`).join(' · ')}${tx!=null?` · nesses meses arrecadou <b>${P(tx)}</b> do faturado`:''}${tend!=null?` · tendência <b class="${tend>=0?'up':'down'}">${tend>=0?'▲':'▼'} ${P(Math.abs(tend))}</b>`:''} · ${am>=meta?`<b class="up">meta atingida</b> (+${fmt(am-meta)})`:`faltam <b>${fmt(meta-am)}</b>`}${ritmo!=null?` · <span class="mk-l"></span> ${P(ritmo)} do mês já passou`:''}</div>
+  </div>`;
+}
+function kpis(rows){
+  const C=d=>CALC.get(d);
+  const F=sum(rows.map(d=>C(d).F)), A=sum(rows.map(d=>C(d).A)), p=F?A/F:0;
+  const inRef=IDX.includes(REF);
+  const fm=inRef?sum(rows.map(d=>d.f[REF])):0, am=inRef?sum(rows.map(d=>d.a[REF])):0, nFat=inRef?rows.filter(d=>d.f[REF]).length:0;
+  const D=sum(rows.map(d=>d.aj)), JM=sum(rows.map(d=>C(d).jm)), nDeb=rows.filter(d=>d.aj>0).length;
+  const sem=rows.filter(semMes), mv=REF>=0?MES[REF]:'';
+  const fim=PARCIAL?REF-1:REF, jan=[fim-2,fim].filter(i=>i>=0).map(i=>MES[i]).join(' a ');
+  const ml=REF>=0?MES[REF]:'';
+  $('refNote').textContent=PARCIAL?`Mês parcial: ${N(DATA.filter(d=>d.f[REF]).length)} de ${N(DATA.length)} matrículas faturadas`:`${N(DATA.filter(d=>d.f[REF]).length)} de ${N(DATA.length)} matrículas faturadas`;
+  $('kpis').innerHTML=`
+  <div class="kb-row">
+    <div class="kb-head"><span class="kb-l">ARREC x FAT. ACUMULADO <small>· ${esc(periodo())}</small></span><span class="kb-v" title="Arrecadado ${R(A)} de faturado ${R(F)}">${mi(A)} de ${mi(F)} · <b>${P(p)}</b></span></div>
+    <div class="kb-wrap" tabindex="0" data-tip="Arrecadado ${R(A)} de ${R(F)} faturado · ${A>=F?'acima do faturado em '+R(A-F):'faltam '+R(F-A)+' para 100%'}"><div class="kb-track kb-acc" role="img" aria-label="Arrecadado acumulado ${P(p)} do faturado"><i class="m2" style="width:${Math.min(100,p*100)}%"></i><span class="kb-pct">${P(p)}</span></div></div>
+  </div>
+  ${metaBox(rows)}
+  <div class="kb-cards">
+    <div class="kb-card fat"><div class="lbl">Faturado do mês · ${ml}${PARCIAL?' (parcial)':''}</div><div class="val">${inRef?R(fm):'—'}</div><div class="note">${inRef?`${N(nFat)} de ${N(rows.length)} matrículas faturadas`:'mês fora do filtro de período'}</div></div>
+    <div class="kb-card arr"><div class="lbl">Arrecadado do mês · ${ml}${PARCIAL?' (parcial)':''}</div><div class="val">${inRef?R(am):'—'}</div><div class="note">${inRef?`<b>${P(fm?am/fm:null)}</b> do faturado do mês${(()=>{if(!rows.some(d=>d.r))return fm&&am>fm?' · inclui faturas de meses anteriores':'';const rc=sum(rows.map(d=>d.r?d.r[REF]:0));return ` · vigente <b>${mil(am-rc)}</b> · <span style="display:inline-block;width:9px;height:9px;background:#8B5CC7;border-radius:2px"></span> recuperado <b>${mil(rc)}</b>`;})()}`:'—'}</div></div>
+    <div class="kb-card sal"><div class="lbl">Débito em aberto · valor ajustado</div><div class="val" title="${R(D)}">${mi(D)}</div><div class="note">${N(nDeb)} matrículas com valor em aberto · juros + multa ${mil(JM)} · ${F?`equivale a <b>${(D/(F/IDX.length)).toLocaleString('pt-BR',{maximumFractionDigits:1})}</b> meses de faturamento`:''}</div></div>
+    <div class="kb-card ven click" role="button" tabindex="0" aria-haspopup="dialog" data-open="sem" title="Ver as matrículas faturadas no mês vigente e sem arrecadação"><div class="kb-top"><div class="lbl">Sem arrecadação · ${mv}${PARCIAL?' (parcial)':''}</div><button class="dl dl-ven" type="button" data-dl="SEM" title="Baixar em Excel" aria-label="Baixar matrículas sem arrecadação em Excel"${DL?'':' hidden'}>${ICON_DL}</button></div><div class="val" title="Faturado em ${mv} e não pago">${R(sum(sem.map(d=>d.f[REF]||0)))}</div><div class="note">faturado em ${mv} e não pago por <b>${N(sem.length)} matrículas</b> ativas · débito em aberto dessas matrículas ${(v=>v>=1e6?mi(v):mil(v))(sum(sem.map(d=>d.aj)))}</div><span class="go">Ver matrículas ›</span></div>
+  </div>
+  <div class="kb-foot">
+    <span>Matrículas <b>${N(rows.length)}</b></span>
+    <span>Ativas <b>${N(rows.filter(d=>d.st==='Ativa').length)}</b></span>
+    <span class="click" role="button" tabindex="0" aria-haspopup="dialog" data-open="inat">Inativas / cortadas <b>${N(rows.filter(d=>d.st!=='Ativa').length)}</b> ›</span>
+  </div>`;
+}
+$('kpis').addEventListener('click',e=>{
+  const dl=e.target.closest('[data-dl]'); if(dl){e.stopPropagation();exportar(semLista(),'Sem_arrecadacao',dl);return;}
+  const o=e.target.closest('[data-open]'); if(!o)return; abrirOpen(o.dataset.open);
+});
+$('kpis').addEventListener('keydown',e=>{const o=e.target.closest('[data-open]');if(o&&(e.key==='Enter'||e.key===' ')&&!e.target.closest('[data-dl]')){e.preventDefault();abrirOpen(o.dataset.open);}});
+function semMes(d){return REF>=0&&d.st==='Ativa'&&(d.f[REF]||0)>0.005&&(d.a[REF]||0)<=0.005;}
+function semLista(){return filtered().filter(semMes).sort((a,b)=>(b.f[REF]||0)-(a.f[REF]||0)||b.aj-a.aj);}
+function abrirOpen(k){
+  const fim=PARCIAL?REF-1:REF, jan=[fim-2,fim].filter(i=>i>=0).map(i=>MES[i]).join(' a ');
+  if(k==='sem')abrirLista(`Sem arrecadação · ${MES[REF]}`,`Ativas, faturadas em ${MES[REF]} e sem pagamento no mês`,semLista(),`Matrícula <b>ativa</b> que teve faturamento em ${MES[REF]} (mês vigente) e nenhuma arrecadação nesse mês. Ordenado pelo faturado (clique no título de outra coluna para mudar a ordem).`,'var(--crit)'),LORD='F',desenhaLista();
+  if(k==='nenc')abrirLista('Não encontrado no ciclo','Matrículas sem fatura no ciclo atual (coluna de faturamento do ciclo)',filtered().filter(d=>/n[aã]o encontrado/i.test(d.fc||'')).sort((a,b)=>b.aj-a.aj),'Matrículas marcadas como <b>Não encontrado</b> na coluna de faturamento do ciclo. Em geral são ligações inativas, cortadas ou sem leitura — conferir o cadastro.','var(--media)');
+  if(k==='inat')abrirLista('Inativas, cortadas e com corte pedido','Situação diferente de Ativa',filtered().filter(d=>d.st!=='Ativa').sort((a,b)=>b.aj-a.aj),'Ligações que não estão ativas. Débito em aberto nelas tende a exigir cobrança administrativa.','var(--muted)');
+}
+
+/* ---------- cartões por cidade ---------- */
+function cidades(){
+  const rows=filtered('cid'), g={};
+  rows.forEach(d=>{const c=CALC.get(d);(g[d.c]??={n:0,F:0,A:0,D:0,sem:0});const o=g[d.c];o.n++;o.F+=c.F;o.A+=c.A;o.D+=d.aj;if(c.sem3&&d.st==='Ativa')o.sem++;});
+  const ls=Object.entries(g).sort((a,b)=>b[1].F-a[1].F);
+  $('cids').innerHTML=ls.length?ls.map(([k,o])=>{const p=o.F?o.A/o.F:null, on=SEL.cid.has(k), off=SEL.cid.size&&!on;
+    return `<div class="cid${on?' on':''}${off?' off':''}" data-c="${esc(k)}" role="button" tabindex="0" aria-haspopup="dialog" title="Clique para ver faturado x arrecadado por agrupamento (secretaria)">
+      <div class="ct"><h3>${esc(cidN(k)).toUpperCase()}</h3><span class="qt">${N(o.n)} matrículas</span></div>
+      <div class="lin"><span>Faturado</span><b>${R(o.F)}</b></div>
+      <div class="lin"><span>Arrecadado</span><b>${R(o.A)}</b></div>
+      <div class="pbar"><div class="trk"><i style="width:${Math.min(100,(p||0)*100)}%"></i></div><strong class="${pctClass(p)}">${P(p)}</strong></div>
+      <div class="deb"><span>Débito em aberto</span><b>${R(o.D)}</b></div>
+      <div class="lin"><span>Sem arrecadação recente</span><b>${N(o.sem)}</b></div>
+      <div class="acts"><span class="go">Ver secretarias ›</span><button type="button" class="fbtn" aria-pressed="${on}">${on?'Filtrando ✕':'Filtrar'}</button></div></div>`;}).join(''):'<div class="empty">Nenhuma matrícula no filtro.</div>';
+}
+$('cids').addEventListener('click',e=>{const b=e.target.closest('.cid');if(!b)return;const c=b.dataset.c;
+  if(e.target.closest('.fbtn')){SEL.cid.has(c)?SEL.cid.delete(c):SEL.cid.add(c);atualizaTxt();render();return;}
+  abrirCid(c);});
+$('cids').addEventListener('keydown',e=>{const b=e.target.closest('.cid');if(!b||e.target.closest('.fbtn'))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();abrirCid(b.dataset.c);}});
+
+/* ---------- cidade → agrupamentos (faturado x arrecadado, delta) ---------- */
+let C_CID='', C_ORD='d', C_SO=false; const C_MS=new Set();
+const cLM=()=>{const l=IDX.filter(i=>C_MS.has(i));return l.length?l:IDX;};
+const cSel=()=>IDX.some(i=>C_MS.has(i))&&cLM().length<IDX.length;
+const cPer=()=>{if(!cSel())return periodo();const l=cLM();return l.length<=4?l.map(i=>MES[i]).join(', '):`${l.length} meses (${MES[l[0]]} … ${MES[l[l.length-1]]})`;};
+const SEMG='(sem agrupamento)';
+function gruposCid(c){
+  const rows=filtered('cid').filter(d=>d.c===c), g={};
+  rows.forEach(d=>{const k=d.fa||SEMG, x=CALC.get(d);(g[k]??={k,n:0,F:0,A:0,D:0,sem:0,f:IDX.map(()=>0),a:IDX.map(()=>0),r:IDX.map(()=>0),temR:false});const o=g[k];
+    o.n++;cLM().forEach(i=>{o.F+=d.f[i];o.A+=d.a[i];});o.D+=d.aj;if(x.sem3&&d.st==='Ativa')o.sem++;IDX.forEach((i,j)=>{o.f[j]+=d.f[i];o.a[j]+=d.a[i];if(d.r){o.r[j]+=d.r[i];o.temR=true;}});});
+  return Object.values(g).map(o=>(o.d=o.F-o.A,o.p=o.F?o.A/o.F:null,o));
+}
+function abrirCid(c){C_CID=c;C_MS.clear();
+  msMontar('cMs','Mês',IDX.slice().reverse().map(i=>({v:i,l:MES[i]+(i===REF&&PARCIAL?' (parcial)':'')})),C_MS,true,()=>desenhaCid());CG='m';$('segCG').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v==='m'));C_SO=false;C_ORD='d';$('cSo').checked=false;desenhaCid();const dl=$('dlgC');if(!dl.open)dl.showModal();}
+function desenhaCid(){
+  const c=C_CID, all=gruposCid(c), key={d:o=>o.d,F:o=>o.F,A:o=>o.A,D:o=>o.D,p:o=>-(o.p??9)}[C_ORD];
+  const vis=all.filter(o=>!C_SO||o.d>0.005).sort((a,b)=>key(b)-key(a));
+  const F=sum(all.map(o=>o.F)),A=sum(all.map(o=>o.A)),D=sum(all.map(o=>o.D)),falta=sum(all.filter(o=>o.d>0).map(o=>o.d)),nf=all.filter(o=>o.d>0.005).length;
+  $('cTit').textContent=cidN(c).toUpperCase()+' · faturado x arrecadado por agrupamento';
+  $('cSub').textContent=`${N(all.length)} agrupamentos · ${N(sum(all.map(o=>o.n)))} matrículas · ${cPer()}`;
+  $('cStats').innerHTML=[['Faturado',R(F)],['Arrecadado · %',`${R(A)} · ${P(F?A/F:null)}`],[`Falta pagar (Δ) · ${N(nf)} agrup.`,R(falta)],['Débito em aberto',R(D)]].map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  const mx=Math.max(1,...vis.map(o=>o.d));
+  const th=(k,t,tt)=>`<th class="n sort${C_ORD===k?' on':''}" data-k="${k}"${tt?` title="${tt}"`:''}>${t}</th>`;
+  const sp=o=>`<span class="spark">${IDX.map((i,j)=>quad(o.f[j],o.a[j],o.temR?o.r[j]:null,MES[i],cSel()&&C_MS.has(i)?' style="outline:2px solid #1F2A3C;outline-offset:1px"':'')).join('')}</span>`;
+  $('cTab').innerHTML=vis.length?`<thead><tr><th class="n">#</th><th>Agrupamento (FATURAO)</th><th class="n">Matr.</th>${th('F','Faturado')}${th('A','Arrecadado')}${th('d','Δ Fat – Arrec.','Faturado menos arrecadado no período. Positivo = falta pagar.')}<th>Peso no Δ</th>${th('p','% arrec.')}<th>Meses</th>${th('D','Débito em aberto')}<th class="n" title="Matrículas ativas sem arrecadação nos 3 últimos meses fechados">Sem arrec. 3m</th></tr></thead><tbody>`+
+    vis.map((o,i)=>`<tr class="rclick" data-fa="${esc(o.k)}" tabindex="0" role="button"><td class="n">${i+1}</td><td class="name" title="${esc(o.k)}"><b>${esc(o.k)}</b></td><td class="n">${N(o.n)}</td><td class="n">${R(o.F)}</td><td class="n">${R(o.A)}</td><td class="n ${o.d>0.005?'dpos':o.d<-0.005?'dneg':''}">${R(o.d)}</td><td><div class="dbar"><div class="bar"><i style="width:${o.d>0?o.d/mx*100:0}%"></i></div></div></td><td class="n ${pctClass(o.p)}">${P(o.p)}</td><td>${sp(o)}</td><td class="n">${R(o.D)}</td><td class="n">${N(o.sem)}</td></tr>`).join('')+
+    `</tbody><tfoot><tr><td></td><td>Total · ${N(vis.length)} agrupamentos</td><td class="n">${N(sum(vis.map(o=>o.n)))}</td><td class="n">${R(sum(vis.map(o=>o.F)))}</td><td class="n">${R(sum(vis.map(o=>o.A)))}</td><td class="n">${R(sum(vis.map(o=>o.d)))}</td><td></td><td class="n">${P(sum(vis.map(o=>o.F))?sum(vis.map(o=>o.A))/sum(vis.map(o=>o.F)):null)}</td><td></td><td class="n">${R(sum(vis.map(o=>o.D)))}</td><td class="n">${N(sum(vis.map(o=>o.sem)))}</td></tr></tfoot>`
+    :'<tbody><tr><td class="empty">Nenhum agrupamento com saldo a pagar no período.</td></tr></tbody>';
+  $('cXls').hidden=!DL;
+  grafCid(all,vis);
+}
+let chC=null, CG='m';
+function grafCid(all,vis){
+  if(!window.Chart)return; if(chC){chC.destroy();chC=null;}
+  const VER='#B3261E', AZ='#4A86D2', MA='#123A7A', tick={color:'#5b6578',font:{family:'IBM Plex Sans',size:11.5}}, grid={color:'rgba(18,58,122,.08)'};
+  const curto=k=>{const t=k.replace(/^\d+\s*-\s*/,'').replace(/\s+/g,' ');return t.length>34?t.slice(0,33)+'…':t;};
+  if(CG==='fa'){
+    const ls=vis.filter(o=>o.F>0.005||o.A>0.005).sort((a,b)=>b.d-a.d), VD='#1f8a70';
+    $('cGTit').innerHTML=`Faturado x arrecadado por agrupamento <span class="sub">${cPer()} · ordenado pelo maior saldo a pagar</span>`;
+    $('cGLeg').innerHTML=`<span><i style="background:${MA}"></i>Faturado</span><span><i style="background:${AZ}"></i>Arrecadado</span><span><b style="color:${VER}">Δ vermelho</b> = falta pagar · <b style="color:${VD}">Δ verde</b> = pagou a mais</span><span>Clique na barra para ver as matrículas</span>`;
+    $('cGW').style.height=Math.max(180,ls.length*44+50)+'px';
+    chC=new Chart($('cGC'),{type:'bar',data:{labels:ls.map(o=>curto(o.k)),datasets:[
+      {label:'Faturado',data:ls.map(o=>o.F),backgroundColor:MA,borderRadius:2,barPercentage:.9,categoryPercentage:.8,maxBarThickness:16},
+      {label:'Arrecadado',data:ls.map(o=>o.A),backgroundColor:AZ,borderRadius:2,barPercentage:.9,categoryPercentage:.8,maxBarThickness:16}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:150}},
+        plugins:{legend:{display:false},tooltip:{callbacks:{title:c=>ls[c[0].dataIndex].k,label:c=>` ${c.dataset.label}: ${R(c.raw)}`,afterBody:c=>{const o=ls[c[0].dataIndex];return [`% pago: ${P(o.p)}`,o.d>0?`Falta pagar: ${R(o.d)}`:`Pagou a mais: ${R(-o.d)}`,`Débito em aberto: ${R(o.D)}`];}}}},
+        scales:{x:{beginAtZero:true,grace:'3%',ticks:{...tick,callback:v=>'R$ '+fmtK(v)},grid},y:{ticks:{...tick,autoSkip:false},grid:{display:false}}},
+        onClick:(e,el)=>{if(el.length)abrirCidFa(ls[el[0].index].k);},onHover:(e,el)=>{e.native.target.style.cursor=el.length?'pointer':'default';}},
+      plugins:[{id:'rotFA',afterDatasetsDraw(ch){const ctx=ch.ctx,ca=ch.chartArea,m0=ch.getDatasetMeta(0),m1=ch.getDatasetMeta(1);ctx.save();ctx.textBaseline='middle';ctx.textAlign='left';
+        m0.data.forEach((b,i)=>{const o=ls[i],y=(b.y+m1.data[i].y)/2,z=Math.abs(o.d)<0.005;
+          ctx.font="700 11.5px 'IBM Plex Sans',Arial,sans-serif";ctx.fillStyle=z?'#9aa3b2':o.d>0?VER:VD;const t=(z?'Δ ':o.d>0?'Δ +':'Δ −')+R(Math.abs(o.d));ctx.fillText(t,ca.right+8,y);
+          ctx.font="500 11px 'IBM Plex Sans',Arial,sans-serif";ctx.fillStyle='#5b6578';ctx.fillText(P(o.p)+' pago',ca.right+8,y+14);});ctx.restore();}}]});
+  } else if(CG==='p'){
+    const ls=vis.filter(o=>o.F>0.005).sort((a,b)=>(a.p??0)-(b.p??0)||b.d-a.d);
+    const VD='#1f8a70';
+    $('cGTit').innerHTML=`Quanto cada agrupamento pagou do faturado <span class="sub">${cPer()} · do menor para o maior %</span>`;
+    $('cGLeg').innerHTML=`<span><i style="background:${AZ}"></i>Pago (arrecadado)</span><span><i style="background:${VER}"></i>Falta pagar</span><span><i style="background:${VD}"></i>Pagou acima de 100%</span><span>Clique na barra para ver as matrículas</span>`;
+    $('cGW').style.height=Math.max(160,ls.length*30+50)+'px';
+    const pg=ls.map(o=>Math.min(1,o.A/o.F)*100), ft=ls.map(o=>Math.max(0,1-o.A/o.F)*100);
+    chC=new Chart($('cGC'),{type:'bar',data:{labels:ls.map(o=>curto(o.k)),datasets:[
+      {label:'Pago',data:pg,backgroundColor:ls.map(o=>o.A>o.F?VD:AZ),stack:'s',maxBarThickness:20},
+      {label:'Falta pagar',data:ft,backgroundColor:VER,stack:'s',maxBarThickness:20}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:190}},
+        plugins:{legend:{display:false},tooltip:{callbacks:{title:c=>ls[c[0].dataIndex].k,label:()=>null,afterBody:c=>{const o=ls[c[0].dataIndex];return [`Pago: ${P(o.p)} do faturado`,`Faturado: ${R(o.F)}`,`Arrecadado: ${R(o.A)}`,o.d>0?`Falta pagar: ${R(o.d)}`:`Pagou a mais: ${R(-o.d)}`,`Débito em aberto: ${R(o.D)}`];}}}},
+        scales:{x:{stacked:true,min:0,max:100,ticks:{...tick,callback:v=>v+'%'},grid},y:{stacked:true,ticks:{...tick,autoSkip:false},grid:{display:false}}},
+        onClick:(e,el)=>{if(el.length)abrirCidFa(ls[el[0].index].k);},onHover:(e,el)=>{e.native.target.style.cursor=el.length?'pointer':'default';}},
+      plugins:[{id:'rotP',afterDatasetsDraw(ch){const ctx=ch.ctx,ca=ch.chartArea,m=ch.getDatasetMeta(0);ctx.save();ctx.textBaseline='middle';ctx.textAlign='left';
+        m.data.forEach((b,i)=>{const o=ls[i];ctx.font="700 11.5px 'IBM Plex Sans',Arial,sans-serif";ctx.fillStyle=o.A>=o.F?(o.A>o.F?VD:AZ):(o.p<0.5?VER:o.p<0.95?'#C2560C':AZ);
+          const t1=P(o.p);ctx.fillText(t1,ca.right+8,b.y);const w=ctx.measureText(t1).width;
+          ctx.font="500 11px 'IBM Plex Sans',Arial,sans-serif";ctx.fillStyle='#5b6578';ctx.fillText(o.d>0.005?`· falta ${R(o.d)}`:`· pagou a mais ${R(-o.d)}`,ca.right+14+w,b.y);});ctx.restore();}}]});
+  } else {
+    const f=IDX.map((_,j)=>sum(vis.map(o=>o.f[j]))), a=IDX.map((_,j)=>sum(vis.map(o=>o.a[j])));
+    const mx=Math.max(...f,...a), MI=mx>=1e6, div=MI?1e6:1e3, un=MI?'R$ mi':'R$ mil';
+    const fmtD=v=>(v>=0?'+':'−')+(MI?Math.abs(v/div).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(Math.abs(v)/div).toLocaleString('pt-BR'));
+    const nm=f.filter(v=>v).length||1, mF=sum(f)/nm, mA=sum(a)/nm;
+    $('cGTit').innerHTML=`Faturamento x Arrecadação <span class="sub">Mensal ${periodo()} · Δ = diferença vs mês anterior (${un}) · Fat–Arr = saldo do mês</span>`;
+    $('cGLeg').innerHTML='';
+    $('cGNota').innerHTML=`Média mensal ${periodo()}: <b>Faturado ${R(mF)}</b> · <b>Arrecadado ${R(mA)}</b> · arrecadação média de <b>${P(mF?mA/mF:null)}</b> do faturado (${N(nm)} meses) · saldo do período (fat – arrec.): <b class="${sum(f)-sum(a)>0?'neg':'posv'}">${R(sum(f)-sum(a))}</b>`;
+    $('cGW').style.height='340px';
+    chC=new Chart($('cGC'),{type:'bar',data:{labels:IDX.map(i=>MES[i].split('/')[0].replace(/^./,c=>c.toUpperCase())),datasets:[
+      {label:'Faturado',data:f,backgroundColor:IDX.map(i=>!cSel()||C_MS.has(i)?MA:'rgba(18,58,122,.25)'),borderRadius:2,maxBarThickness:30},
+      {label:'Arrecadado',data:a,backgroundColor:IDX.map(i=>!cSel()||C_MS.has(i)?AZ:'rgba(74,134,210,.25)'),borderRadius:2,maxBarThickness:30}]},
+      options:{responsive:true,maintainAspectRatio:false,layout:{padding:{left:8}},
+        plugins:{legend:{position:'top',align:'center',labels:{boxWidth:34,boxHeight:12,color:'#05050D',font:{family:'IBM Plex Sans',size:13},generateLabels:ch=>[['Faturado',MA],['Arrecadado',AZ]].map(([t,c],i)=>({text:t,fillStyle:c,strokeStyle:c,lineWidth:0,datasetIndex:i,hidden:!ch.isDatasetVisible(i)}))}},
+          tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${R(c.raw)}`,afterBody:c=>{const j=c[0].dataIndex;return `Fat – Arr: ${R(f[j]-a[j])}`;}}}},
+        scales:{x:{ticks:{...tick,font:{family:'IBM Plex Sans',size:12}},grid:{display:false}},y:{beginAtZero:true,grace:'4%',ticks:{...tick,callback:v=>'R$ '+fmtK(v)},grid}}},
+      plugins:[{id:'espacoDeltaC',beforeInit(ch){const fit=ch.legend.fit;ch.legend.fit=function(){fit.call(this);this.height+=58;};}},{id:'deltaMesC',afterDatasetsDraw(ch){
+        const ctx=ch.ctx, ca=ch.chartArea, n=f.length, mf=ch.getDatasetMeta(0), ma=ch.getDatasetMeta(1);
+        const larg=(ca.right-ca.left)/Math.max(1,n), fs=larg<34?8.5:larg<46?9.5:11;
+        const L3=[{lbl:'Δ Fat →',cor:MA,v:i=>i?f[i]-f[i-1]:null,y:ca.top-48},{lbl:'Δ Arr →',cor:AZ,v:i=>i?a[i]-a[i-1]:null,y:ca.top-31},{lbl:'Fat–Arr →',cor:VER,v:i=>f[i]-a[i],y:ca.top-14,inv:true}];
+        ctx.save(); ctx.textBaseline='middle';
+        L3.forEach(L=>{ctx.font="700 10.5px 'IBM Plex Sans','Segoe UI',Arial,sans-serif";ctx.fillStyle=L.cor;ctx.textAlign='right';ctx.fillText(L.lbl,ca.left-6,L.y);
+          ctx.font=`600 ${fs}px 'IBM Plex Sans','Segoe UI',Arial,sans-serif`;ctx.textAlign='center';
+          for(let i=0;i<n;i++){const x=((mf.data[i]?.x??0)+(ma.data[i]?.x??0))/2, v=L.v(i);
+            if(v==null){ctx.fillStyle='#9aa3b2';ctx.fillText('–',x,L.y);continue;}
+            const z=fmtD(v).slice(1).replace(/[0,.]/g,'')==='';const bom=L.inv?v<=0:v>=0; ctx.fillStyle=z?'#9aa3b2':bom?'#1f8a70':'#B42318'; ctx.fillText(z?fmtD(0).slice(1):fmtD(v),x,L.y);}});
+        ctx.restore();}}]});
+    return;
+  }
+  $('cGNota').innerHTML='';
+}
+$('segCG').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;CG=b.dataset.v;$('segCG').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));desenhaCid();});
+function abrirCidFa(k){const ls=filtered('cid').filter(d=>d.c===C_CID&&(d.fa||SEMG)===k).sort((a,b)=>CALC.get(b).sa-CALC.get(a).sa);
+  abrirLista(k,`${cidN(C_CID)} · ${N(ls.length)} matrículas · ${periodo()}${cSel()?` (valores da lista no período do painel)`:''}`,ls,'Matrículas deste agrupamento, da maior para a menor diferença entre faturado e arrecadado.','var(--azul-claro)');LORD='sa';desenhaLista();}
+$('cTab').addEventListener('click',e=>{const t=e.target.closest('th.sort');if(t){C_ORD=t.dataset.k;desenhaCid();return;}const r=e.target.closest('tr[data-fa]');if(r)abrirCidFa(r.dataset.fa);});
+$('cTab').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-fa]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCidFa(r.dataset.fa);}});
+$('cSo').addEventListener('change',e=>{C_SO=e.target.checked;desenhaCid();});
+$('cClose').onclick=()=>$('dlgC').close();
+$('dlgC').addEventListener('keydown',e=>{const pp=$('dlgC').querySelector('.ms-pop:not([hidden])');if(e.key==='Escape'&&pp){e.preventDefault();e.stopPropagation();pp.hidden=true;}},true);
+$('dlgC').addEventListener('click',e=>{if(e.target===$('dlgC'))$('dlgC').close();});
+$('cFiltrar').onclick=()=>{SEL.cid=new Set([C_CID]);$('dlgC').close();atualizaTxt();render();};
+$('cXls').onclick=e=>{
+  if(!DL||!window.XLSX){toast('Download indisponível nesta visualização.');return;}
+  const ls=gruposCid(C_CID).sort((a,b)=>b.d-a.d);
+  const head=['Agrupamento (FATURAO)','Matrículas',`Faturado ${cPer()}`,`Arrecadado ${cPer()}`,'Δ Fat – Arrec.','% arrecadado','Débito em aberto','Sem arrec. 3m',...IDX.flatMap(i=>[`Fat ${MES[i]}`,`Arr ${MES[i]}`,`Δ ${MES[i]}`])];
+  const aoa=[head,...ls.map(o=>[o.k,o.n,o.F,o.A,o.d,o.p??'',o.D,o.sem,...IDX.flatMap((_,j)=>[o.f[j],o.a[j],o.f[j]-o.a[j]])])];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  for(let i=1;i<=ls.length;i++)for(let j=2;j<head.length;j++){const a=XLSX.utils.encode_cell({r:i,c:j});if(ws[a]&&typeof ws[a].v==='number')ws[a].z=j===5?'0.0%':j===7?'0':'#,##0.00';}
+  ws['!cols']=head.map((_,j)=>({wch:j===0?50:13})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:ls.length,c:head.length-1}})};
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Agrupamentos');
+  const fname=`PublicoMunicipal_Agrupamentos_${semAcento(cidN(C_CID)).replace(/\s+/g,'')}_${semAcento(MES[IDX[IDX.length-1]]||'').replace('/','')}.xlsx`;
+  const btn=e.currentTarget; btn.disabled=true;
+  DL.save({filename:fname,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})
+    .then(r=>{if(r&&r.status==='saved')toast(`Arquivo ${fname} salvo.`);}).catch(()=>{}).finally(()=>btn.disabled=false);
+};
+
+/* ---------- gráficos ---------- */
+let chCol, chCid, CID_M='fa';
+function charts(rows){
+  if(!window.Chart)return;
+  Chart.defaults.font.family="'IBM Plex Sans','Segoe UI',Arial,sans-serif";
+  const lab=IDX.map(i=>MES[i]+(i===REF&&PARCIAL?'*':''));
+  const f=IDX.map(i=>sum(rows.map(d=>d.f[i]))), a=IDX.map(i=>sum(rows.map(d=>d.a[i])));
+  {const nm=f.filter(v=>v).length||1, mF=sum(f)/nm, mA=sum(a)/nm, zero=IDX.filter((i,j)=>f[j]>0&&a[j]===0).map(i=>MES[i]);
+   $('colNota').innerHTML=`Média mensal: <b>Faturado ${R(mF)}</b> · <b>Arrecadado ${R(mA)}</b> · <b>${P(mF?mA/mF:null)}</b> do faturado${PARCIAL&&IDX.includes(REF)?` · * ${MES[REF]} parcial`:''}${zero.length?` · <b>sem arrecadação registrada em ${zero.join(', ')}</b>`:''}`;}
+  const tick={color:'#5b6578',font:{family:'IBM Plex Sans',size:12}}, grid={color:'rgba(18,58,122,.08)'}, leg={labels:{color:'#05050D',font:{family:'IBM Plex Sans',size:13}}};
+  if(chCol){chCol.data.labels=lab;chCol.data.datasets[0].data=f;chCol.data.datasets[1].data=a;chCol.update();}
+  else chCol=new Chart($('cCol'),{type:'bar',data:{labels:lab,datasets:[
+    {label:'Faturado',data:f,backgroundColor:'#123A7A',borderRadius:3,maxBarThickness:28},
+    {label:'Arrecadado',data:a,backgroundColor:'#4A86D2',borderRadius:3,maxBarThickness:28}]},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:4}},plugins:{legend:leg,tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${R(c.raw)}`,afterLabel:c=>{const i=c.dataIndex;if(!i)return '';const ant=c.dataset.data[i-1]||0,v=c.raw||0,dv=v-ant;return `   Δ vs ${c.chart.data.labels[i-1]}: ${dv>=0?'+':'−'}${R(Math.abs(dv))}${ant?` (${dv>=0?'+':'−'}${P(Math.abs(dv/ant))})`:''}`;}}}},
+    scales:{x:{ticks:tick,grid:{display:false}},y:{grace:'6%',ticks:{...tick,callback:v=>fmtK(v)},grid}}},
+    plugins:[{id:'espacoDelta',beforeInit(ch){const fit=ch.legend.fit;ch.legend.fit=function(){fit.call(this);this.height+=40;};}},{id:'deltaMes',afterDatasetsDraw(ch){
+      const ctx=ch.ctx, ca=ch.chartArea, ds=ch.data.datasets; if(ds.length<2)return;
+      const mf=ch.getDatasetMeta(0), ma=ch.getDatasetMeta(1), n=ch.data.labels.length;
+      const larg=(ca.right-ca.left)/Math.max(1,n), fs=larg<34?8.5:larg<46?9.5:11;
+      const L2=[{lbl:'Δ Fat →',cor:'#123A7A',d:ds[0].data,y:ca.top-30},{lbl:'Δ Arr →',cor:'#4A86D2',d:ds[1].data,y:ca.top-13}];
+      ctx.save(); ctx.textBaseline='middle';
+      L2.forEach(L=>{
+        ctx.font="700 10.5px 'IBM Plex Sans','Segoe UI',Arial,sans-serif"; ctx.fillStyle=L.cor; ctx.textAlign='right'; ctx.fillText(L.lbl,ca.left-6,L.y);
+        ctx.font=`600 ${fs}px 'IBM Plex Sans','Segoe UI',Arial,sans-serif`; ctx.textAlign='center';
+        for(let i=0;i<n;i++){const x=((mf.data[i]?.x??0)+(ma.data[i]?.x??0))/2;
+          if(!i||L.d[i]==null||L.d[i-1]==null){ctx.fillStyle='#9aa3b2';ctx.fillText('–',x,L.y);continue;}
+          const dv=L.d[i]-L.d[i-1]; ctx.fillStyle=dv>=0?'#1f8a70':'#B42318';
+          ctx.fillText((dv>=0?'+':'−')+Math.round(Math.abs(dv)/1e3).toLocaleString('pt-BR'),x,L.y);}
+      }); ctx.restore();}}]});
+
+  /* por cidade */
+  const g={}; rows.forEach(d=>{const c=CALC.get(d);(g[d.c]??={F:0,A:0,D:0});g[d.c].F+=c.F;g[d.c].A+=c.A;g[d.c].D+=d.aj;});
+  const ent=Object.entries(g).sort((x,y)=>CID_M==='d'?y[1].D-x[1].D:y[1].F-x[1].F);
+  const cl=ent.map(e=>cidN(e[0])), keys=ent.map(e=>e[0]);
+  const ds=CID_M==='d'?[{label:'Débito em aberto',data:ent.map(e=>e[1].D),backgroundColor:'#C2560C',borderRadius:3,maxBarThickness:46}]
+    :[{label:'Faturado',data:ent.map(e=>e[1].F),backgroundColor:'#123A7A',borderRadius:3,maxBarThickness:36},{label:'Arrecadado',data:ent.map(e=>e[1].A),backgroundColor:'#4A86D2',borderRadius:3,maxBarThickness:36}];
+  const totD=sum(ent.map(e=>e[1].D));
+  $('cidNota').innerHTML=!ent.length?'Sem dados no filtro.':CID_M==='d'
+    ?`<b>${esc(cl[0])}</b> concentra <b>${P(totD?ent[0][1].D/totD:null)}</b> do débito em aberto (${R(ent[0][1].D)} de ${R(totD)}) · clique numa barra para ver as matrículas`
+    :ent.map(e=>`${esc(cidN(e[0]))} <b class="${pctClass(e[1].F?e[1].A/e[1].F:null)}">${P(e[1].F?e[1].A/e[1].F:null)}</b>`).join(' · ')+' arrecadado do faturado · clique numa barra para ver as matrículas';
+  if(chCid){chCid.destroy();}
+  chCid=new Chart($('cCid'),{type:'bar',data:{labels:cl,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:20}},
+      onClick:(e,els)=>{if(els[0]){const c=keys[els[0].index];abrirCidade(c);}},
+      onHover:(e,els)=>{e.native&&(e.native.target.style.cursor=els.length?'pointer':'default');},
+      plugins:{legend:leg,tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${R(c.raw)}`,afterBody:it=>{const o=ent[it[0].dataIndex][1];return CID_M==='d'?`Débito ${P(totD?o.D/totD:null)} do total`:`% arrecadado: ${P(o.F?o.A/o.F:null)}`;}}}},
+      scales:{x:{ticks:{...tick,autoSkip:false,maxRotation:0},grid:{display:false}},y:{grace:'10%',ticks:{...tick,callback:v=>fmtK(v)},grid}}},
+    plugins:[{id:'rotCid',afterDatasetsDraw(ch){const ctx=ch.ctx;ctx.save();ctx.textAlign='center';ctx.textBaseline='bottom';
+      const last=ch.getDatasetMeta(ch.data.datasets.length-1), first=ch.getDatasetMeta(0);
+      last.data.forEach((bar,i)=>{const o=ent[i][1];ctx.font="700 11px 'IBM Plex Sans','Segoe UI',Arial,sans-serif";
+        if(CID_M==='d'){ctx.fillStyle='#C2560C';ctx.fillText(fmtK(o.D),bar.x,bar.y-3);}
+        else{const p=o.F?o.A/o.F:0;ctx.fillStyle=p<.75?'#B42318':p<.95?'#C2560C':'#123A7A';const x=(first.data[i].x+bar.x)/2, y=Math.min(first.data[i].y,bar.y)-3;ctx.fillText(P(p),x,y);}});
+      ctx.restore();}}]});
+}
+$('segCid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;CID_M=b.dataset.m;$('segCid').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));charts(filtered());});
+
+/* ---------- tabelas ---------- */
+function agrupa(rows){
+  const g={}; rows.forEach(d=>{const c=CALC.get(d);(g[d.c]??={n:0,at:0,F:0,A:0,D:0,JM:0,sem:0,cr:0});const o=g[d.c];o.n++;if(d.st==='Ativa')o.at++;o.F+=c.F;o.A+=c.A;o.D+=d.aj;o.JM+=c.jm;if(c.sem3&&d.st==='Ativa')o.sem++;if(c.pr==='CRÍTICA')o.cr++;});
+  return g;
+}
+function tabCid(rows){
+  const g=agrupa(rows), ls=Object.entries(g).sort((a,b)=>b[1].F-a[1].F), el=$('tCid'), nm=Math.max(1,IDX.length);
+  if(!ls.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula no filtro.</td></tr></tbody>';return;}
+  const T=ls.reduce((t,[,o])=>{for(const k in o)t[k]=(t[k]||0)+o[k];return t;},{});
+  const lin=(k,o,tot)=>`<td class="n">${N(o.n)}</td><td class="n">${N(o.at)}</td><td class="n">${R(o.F)}</td><td class="n">${R(o.A)}</td><td class="n ${pctClass(o.F?o.A/o.F:null)}">${P(o.F?o.A/o.F:null)}</td><td class="n">${R(o.F/nm)}</td><td class="n">${R(o.D)}</td><td>${tot?'<span class="mono">100,0%</span>':`<div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1"><i style="width:${T.D?o.D/T.D*100:0}%"></i></div><span class="mono">${P(T.D?o.D/T.D:null)}</span></div>`}</td><td class="n">${R(o.JM)}</td><td class="n">${N(o.sem)}</td><td class="n">${N(o.cr)}</td>`;
+  el.innerHTML=`<thead><tr><th>Cidade</th><th class="n">Matrículas</th><th class="n">Ativas</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">% arrec.</th><th class="n">Fat. médio/mês</th><th class="n">Débito em aberto</th><th>% do débito</th><th class="n">Juros + multa</th><th class="n" title="Ativas, faturadas e sem pagamento nos 3 últimos meses fechados">Sem arrec. 3m</th><th class="n">Críticas</th></tr></thead><tbody>`+
+    ls.map(([k,o])=>`<tr class="rclick" data-c="${esc(k)}" role="button" tabindex="0" aria-haspopup="dialog" title="Ver matrículas de ${esc(cidN(k))}"><td><b>${esc(cidN(k))}</b> <span class="go" style="color:var(--azul);font-weight:700">›</span></td>${lin(k,o)}</tr>`).join('')+
+    `</tbody><tfoot><tr><td>Total</td>${lin('',T,true)}</tr></tfoot>`;
+}
+$('tCid').addEventListener('click',e=>{const r=e.target.closest('tr[data-c]');if(r)abrirCidade(r.dataset.c);});
+$('tCid').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-c]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirCidade(r.dataset.c);}});
+function abrirCidade(c){const ls=filtered('cid').filter(d=>d.c===c).sort((a,b)=>b.aj-a.aj);abrirLista(cidN(c).toUpperCase(),`${N(ls.length)} matrículas · ${periodo()}`,ls,'Todas as matrículas da cidade no filtro atual, ordenadas pelo débito em aberto. Use os botões para separar por prioridade.','var(--azul-claro)');}
+
+function diaRows(){return filtered('mes').filter(d=>d.pd);}
+function tabDia(){
+  const body=$('diaBody'), sel=$('diaSel');
+  const temDia=DATA.some(d=>d.pd);
+  if(!temDia){$('diaTit').textContent='Entradas do dia por agrupamento';sel.parentElement.hidden=true;$('diaXls').hidden=true;
+    body.innerHTML='<p class="pnote" style="margin:4px 0">As entradas por dia aparecem quando você usa <b>📂 Abrir pasta</b>: o arquivo de Acomp. de Arrecadação traz a data de pagamento de cada conta, e o painel soma por dia e por agrupamento (FATURAO) do mês vigente.</p>';return;}
+  sel.parentElement.hidden=false; $('diaXls').hidden=!DL;
+  const rows=diaRows(), tot={};
+  rows.forEach(d=>{for(const [k,[v,rc]] of Object.entries(d.pd)){(tot[k]??=[0,0,new Set()]);tot[k][0]+=v;tot[k][1]+=rc;tot[k][2].add(d.m);}});
+  const dias=Object.keys(tot).sort(), dBR=k=>`${k.slice(8,10)}/${k.slice(5,7)}`;
+  const [yy,mm]=DIAMES.split('-'), mLbl=mm?MES[MONTHS.findIndex(x=>x===MABR[+mm-1]+'/'+yy.slice(2))]||`${mm}/${yy}`:'';
+  if(!DIA_SEL||(DIA_SEL!=='*'&&!tot[DIA_SEL]))DIA_SEL=dias[dias.length-1]||'*';
+  sel.innerHTML=`<option value="*">Todos os dias de ${esc(mLbl)}</option>`+dias.slice().reverse().map(k=>`<option value="${k}"${k===DIA_SEL?' selected':''}>${dBR(k)} · ${R(tot[k][0])}</option>`).join('');
+  sel.value=DIA_SEL;
+  $('diaTit').textContent=`Entradas do dia por agrupamento · ${mLbl}`;
+  const noDia=(d)=>{if(DIA_SEL==='*')return Object.values(d.pd).reduce((s,x)=>[s[0]+x[0],s[1]+x[1]],[0,0]);return d.pd[DIA_SEL]||[0,0];};
+  const acu=(d)=>Object.entries(d.pd).filter(([k])=>DIA_SEL==='*'||k<=DIA_SEL).reduce((s,[,x])=>s+x[0],0);
+  const g={}; rows.forEach(d=>{const [v,rc]=noDia(d); const k=d.fa||'(sem agrupamento)'; (g[k]??={k,v:0,rc:0,n:0,ac:0,cs:new Set()}); const o=g[k]; o.ac+=acu(d); if(v>0.005||v<-0.005){o.v+=v;o.rc+=rc;o.n++;o.cs.add(d.c);}});
+  const ls=Object.values(g).filter(o=>Math.abs(o.v)>0.005).sort((a,b)=>b.v-a.v);
+  const T=sum(ls.map(o=>o.v)), TR=sum(ls.map(o=>o.rc)), TM=sum(ls.map(o=>o.n)), TA=sum(Object.values(g).map(o=>o.ac));
+  const lbl=DIA_SEL==='*'?`no mês (${dias.length} dias com entrada)`:`em ${dBR(DIA_SEL)}`;
+  body.innerHTML=`<div class="dia-top">
+      <div class="dia-k"><div class="l">Total que entrou ${lbl}</div><div class="v">${R(T)}</div><div class="n">${N(TM)} matrículas · ${N(ls.length)} agrupamentos${DIAREC?` · vigente <b>${mil(T-TR)}</b> · recuperado <b>${mil(TR)}</b>`:''}</div></div>
+      <div class="dia-k"><div class="l">Acumulado do mês${DIA_SEL==='*'?'':' até '+dBR(DIA_SEL)}</div><div class="v">${R(TA)}</div><div class="n">soma de todos os dias${DIA_SEL==='*'?'':' até a data escolhida'}</div></div>
+      <div class="dia-g"><canvas id="diaCh" aria-label="Total que entrou por dia"></canvas></div>
+    </div>
+    <div class="tw"><table id="tDia">${ls.length?`<thead><tr><th class="n">#</th><th>Agrupamento (FATURAO)</th><th>Cidade</th><th class="n">Matrículas</th><th class="n">Entrou ${DIA_SEL==='*'?'no mês':'no dia'}</th>${DIAREC?'<th class="n">Vigente</th><th class="n">Recuperado</th>':''}<th>% do total</th><th class="n">Acumulado no mês</th></tr></thead><tbody>`+
+      ls.map((o,i)=>`<tr class="rclick" data-fa="${esc(o.k)}" tabindex="0" role="button"><td class="n">${i+1}</td><td class="name" title="${esc(o.k)}"><b>${esc(o.k)}</b></td><td>${[...o.cs].map(cidN).join(', ')}</td><td class="n">${N(o.n)}</td><td class="n"><b>${R(o.v)}</b></td>${DIAREC?`<td class="n">${R(o.v-o.rc)}</td><td class="n" style="color:#6B3FA8">${R(o.rc)}</td>`:''}<td><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:60px"><i style="width:${T?o.v/T*100:0}%"></i></div><span class="mono">${P(T?o.v/T:null)}</span></div></td><td class="n">${R(o.ac)}</td></tr>`).join('')+
+      `</tbody><tfoot><tr><td></td><td><b>Total</b></td><td></td><td class="n"><b>${N(TM)}</b></td><td class="n"><b>${R(T)}</b></td>${DIAREC?`<td class="n"><b>${R(T-TR)}</b></td><td class="n"><b>${R(TR)}</b></td>`:''}<td></td><td class="n"><b>${R(TA)}</b></td></tr></tfoot>`:'<tbody><tr><td class="empty">Nenhuma entrada neste dia para o filtro atual.</td></tr></tbody>'}</table></div>
+    <div class="pnote">Valores pela <b>data de pagamento</b> dos arquivos de Acomp. de Arrecadação do mês vigente (R1 + R4). Clique no gráfico para escolher o dia e numa linha para ver as matrículas. Segue os filtros de cidade, agrupamento e busca.</div>`;
+  if(window.Chart){if(chDia)chDia.destroy();const tick={color:'#5b6578',font:{family:'IBM Plex Sans',size:11}};
+    chDia=new Chart($('diaCh'),{type:'bar',data:{labels:dias.map(dBR),datasets:[{data:dias.map(k=>tot[k][0]),backgroundColor:dias.map(k=>DIA_SEL==='*'||k===DIA_SEL?'#1FA597':'rgba(31,165,151,.3)'),borderRadius:3,maxBarThickness:26}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${R(c.raw)} · ${N(tot[dias[c.dataIndex]][2].size)} matrículas`}}},
+        scales:{x:{ticks:tick,grid:{display:false}},y:{beginAtZero:true,ticks:{...tick,callback:v=>fmtK(v)},grid:{color:'rgba(18,58,122,.08)'}}},
+        onClick:(e,el)=>{if(el.length){DIA_SEL=dias[el[0].index];tabDia();}},onHover:(e,el)=>{e.native.target.style.cursor=el.length?'pointer':'default';}}});}
+  $('tDia').onclick=e=>{const t=e.target.closest('tr[data-fa]');if(!t)return;const k=t.dataset.fa;const ls2=rows.filter(d=>(d.fa||'(sem agrupamento)')===k&&noDia(d)[0]).sort((a,b)=>noDia(b)[0]-noDia(a)[0]);abrirLista(k,`${N(ls2.length)} matrículas com entrada ${lbl}`,ls2,'Matrículas deste agrupamento que tiveram pagamento no dia escolhido (os valores da lista são do período do painel).','#1FA597');};
+  $('tDia').onkeydown=e=>{const t=e.target.closest('tr[data-fa]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click();}};
+  $('diaXls').onclick=ev=>{if(!DL||!window.XLSX)return;const head=['Agrupamento (FATURAO)','Cidade','Matrículas',DIA_SEL==='*'?'Entrou no mês':'Entrou no dia',...(DIAREC?['Vigente','Recuperado']:[]),'Acumulado no mês'];
+    const aoa=[head,...ls.map(o=>[o.k,[...o.cs].map(cidN).join(', '),o.n,o.v,...(DIAREC?[o.v-o.rc,o.rc]:[]),o.ac])];const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=head.map((_,j)=>({wch:j===0?50:16}));
+    for(let i=1;i<aoa.length;i++)for(let j=3;j<head.length;j++){const a=XLSX.utils.encode_cell({r:i,c:j});if(ws[a])ws[a].z='#,##0.00';}
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Entradas');const fn=`PublicoMunicipal_Entradas_${DIA_SEL==='*'?DIAMES:DIA_SEL}.xlsx`;
+    DL.save({filename:fn,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}).then(r=>{if(r&&r.status==='saved')toast(`Arquivo ${fn} salvo.`);}).catch(()=>{});};
+}
+$('diaSel').addEventListener('change',e=>{DIA_SEL=e.target.value;tabDia();});
+
+let FA_ORD='D', FA_ALL=false;
+function tabFa(rows){
+  const sec=$('secFa'); if(!DATA.some(d=>d.fa)){sec.hidden=true;return;} sec.hidden=false;
+  const g={}; rows.forEach(d=>{const k=d.fa||'(sem agrupamento)',c=CALC.get(d);(g[k]??={n:0,F:0,A:0,D:0,sem:0,cs:new Set()});const o=g[k];o.n++;o.F+=c.F;o.A+=c.A;o.D+=d.aj;o.cs.add(d.c);if(c.sem3&&d.st==='Ativa')o.sem++;});
+  const key={D:o=>o.D,S:o=>o.F-o.A,F:o=>o.F}[FA_ORD];
+  const ls=Object.entries(g).sort((a,b)=>key(b[1])-key(a[1])), vis=FA_ALL?ls:ls.slice(0,15), el=$('tFa');
+  $('btnFaAll').textContent=FA_ALL?'Mostrar 15 primeiros':`Ver todos (${N(ls.length)})`; $('btnFaAll').hidden=ls.length<=15;
+  if(!ls.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula no filtro.</td></tr></tbody>';return;}
+  const TD=sum(ls.map(e=>e[1].D));
+  el.innerHTML=`<thead><tr><th class="n">#</th><th>Agrupamento</th><th>Cidade</th><th class="n">Matrículas</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">% arrec.</th><th class="n">Fat. – arrec.</th><th class="n">Débito em aberto</th><th>% do débito</th><th class="n" title="Ativas, faturadas e sem pagamento nos 3 últimos meses fechados">Sem arrec. 3m</th></tr></thead><tbody>`+
+    vis.map(([k,o],i)=>{const p=o.F?o.A/o.F:null;return `<tr class="rclick" data-fa="${esc(k)}" role="button" tabindex="0" aria-haspopup="dialog"><td class="n">${i+1}</td><td class="name" title="${esc(k)}"><b>${esc(k)}</b></td><td>${[...o.cs].map(cidN).join(', ')}</td><td class="n">${N(o.n)}</td><td class="n">${R(o.F)}</td><td class="n">${R(o.A)}</td><td class="n ${pctClass(p)}">${P(p)}</td><td class="n">${R(o.F-o.A)}</td><td class="n"><b>${R(o.D)}</b></td><td><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:50px"><i style="width:${TD?o.D/TD*100:0}%"></i></div><span class="mono">${P(TD?o.D/TD:null)}</span></div></td><td class="n">${N(o.sem)}</td></tr>`;}).join('')+'</tbody>';
+}
+$('tFa').addEventListener('click',e=>{const r=e.target.closest('tr[data-fa]');if(r)abrirFa(r.dataset.fa);});
+$('tFa').addEventListener('keydown',e=>{const r=e.target.closest('tr[data-fa]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirFa(r.dataset.fa);}});
+$('segFaOrd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;FA_ORD=b.dataset.v;$('segFaOrd').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));tabFa(filtered());});
+$('btnFaAll').onclick=()=>{FA_ALL=!FA_ALL;tabFa(filtered());};
+function abrirFa(k){const ls=filtered().filter(d=>(d.fa||'(sem agrupamento)')===k).sort((a,b)=>b.aj-a.aj);abrirLista(k,`${N(ls.length)} matrículas · ${periodo()}`,ls,'Matrículas deste agrupamento de fatura no filtro atual, ordenadas pelo débito em aberto.','var(--azul-claro)');}
+
+let HM_M='f';
+function tabHm(rows){
+  const el=$('tHm'), cs=[...new Set(rows.map(d=>d.c))];
+  const g={}; cs.forEach(c=>g[c]={f:IDX.map(()=>0),a:IDX.map(()=>0),n:IDX.map(()=>0)});
+  rows.forEach(d=>IDX.forEach((i,j)=>{g[d.c].f[j]+=d.f[i];g[d.c].a[j]+=d.a[i];if(d.f[i])g[d.c].n[j]++;}));
+  cs.sort((a,b)=>sum(g[b].f)-sum(g[a].f));
+  if(!cs.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula no filtro.</td></tr></tbody>';return;}
+  const T={f:IDX.map((_,j)=>sum(cs.map(c=>g[c].f[j]))),a:IDX.map((_,j)=>sum(cs.map(c=>g[c].a[j]))),n:IDX.map((_,j)=>sum(cs.map(c=>g[c].n[j])))};
+  const cel=(o,j)=>{if(HM_M==='p'){const p=o.f[j]?o.a[j]/o.f[j]:null;return `<td class="v ${p==null?'z':pctClass(p)}">${p==null?'—':P(p)}</td>`;}
+    const v=o[HM_M][j];return `<td class="v${v?'':' z'}">${HM_M==='n'?N(v):v?fmtK(v):'—'}</td>`;};
+  const tot=o=>HM_M==='p'?P(sum(o.f)?sum(o.a)/sum(o.f):null):HM_M==='n'?'':R0(sum(o[HM_M]));
+  el.innerHTML=`<thead><tr><th>Cidade</th>${IDX.map(i=>`<th class="mes">${MES[i]}${i===REF&&PARCIAL?'*':''}</th>`).join('')}<th class="n">${HM_M==='n'?'':'Total'}</th></tr></thead><tbody>`+
+    cs.map(c=>`<tr><td class="cidn">${esc(cidN(c))}</td>${IDX.map((_,j)=>cel(g[c],j)).join('')}<td class="n"><b>${tot(g[c])}</b></td></tr>`).join('')+
+    `</tbody><tfoot><tr><td>Total</td>${IDX.map((_,j)=>cel(T,j)).join('')}<td class="n">${tot(T)}</td></tr></tfoot>`;
+  $('hmNota').innerHTML=HM_M==='p'?'% arrecadado no mês = arrecadado ÷ faturado do mesmo mês. Como o pagamento é registrado no mês em que entra, meses com pagamento acumulado passam de 100% e meses sem pagamento ficam em 0%.':HM_M==='n'?'Quantidade de matrículas com faturamento no mês.':'Valores em R$ (mil = milhares). '+(PARCIAL?`* ${MES[REF]} parcial.`:'');
+}
+$('segHm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;HM_M=b.dataset.m;$('segHm').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));tabHm(filtered());});
+
+function pill(p){return `<span class="pill p-${p}">${p}</span>`;}
+function prio(rows){
+  const tot=rows.length||1;
+  $('prio').innerHTML=PRIOS.map(p=>{const ls=rows.filter(d=>CALC.get(d).pr===p);
+    return `<div class="pc ${p}" data-p="${p}" role="button" tabindex="0" aria-haspopup="dialog"><div class="pch"><h3>${p}</h3>${DL?`<button class="dl" type="button" data-dl="${p}" title="Baixar ${p} em Excel" aria-label="Baixar matrículas ${p} em Excel">${ICON_DL}</button>`:''}</div>
+    <div class="big">${N(ls.length)} <span class="pctm">${P(ls.length/tot)}</span></div><div class="crit">${CRIT[p]}</div>
+    <div class="acao">Débito ${R(sum(ls.map(d=>d.aj)))}<br>Fat. – arrec. ${R(sum(ls.map(d=>CALC.get(d).sa)))}</div><span class="ver">Ver matrículas ›</span></div>`;}).join('');
+}
+$('prio').addEventListener('click',e=>{const dl=e.target.closest('[data-dl]');if(dl){e.stopPropagation();const p=dl.dataset.dl;exportar(filtered().filter(d=>CALC.get(d).pr===p).sort((a,b)=>b.aj-a.aj),'Prioridade_'+semAcento(p),dl);return;}const c=e.target.closest('.pc');if(c)abrirPrio(c.dataset.p);});
+$('prio').addEventListener('keydown',e=>{const c=e.target.closest('.pc');if(c&&!e.target.closest('[data-dl]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();abrirPrio(c.dataset.p);}});
+function abrirPrio(p){abrirLista('Prioridade '+p,CRIT[p],filtered().filter(d=>CALC.get(d).pr===p).sort((a,b)=>b.aj-a.aj),`<b>Critério:</b> ${CRIT[p]}. <b>Ação sugerida:</b> ${ACAO[p]}.`,PCOR[p]);}
+
+let TOP_PR='', TOP_ORD='d';
+function tabTop(rows){
+  const key={d:d=>d.aj,f:d=>CALC.get(d).F,s:d=>CALC.get(d).sa}[TOP_ORD];
+  $('topTit').textContent='Top 20 matrículas · '+{d:'débito em aberto',f:'faturado no período',s:'faturado – arrecadado'}[TOP_ORD];
+  const top=rows.filter(d=>!TOP_PR||CALC.get(d).pr===TOP_PR).sort((a,b)=>key(b)-key(a)).slice(0,20), el=$('tTop');
+  if(!top.length){el.innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula no filtro.</td></tr></tbody>';return;}
+  el.innerHTML=`<thead><tr><th class="n">#</th><th>Matrícula</th><th>Cliente</th><th>Cidade</th><th>Situação</th><th class="n">Faturado</th><th class="n">Arrecadado</th><th class="n">% arrec.</th><th class="n">Fat. – arrec.</th><th class="n">Débito em aberto</th><th class="n">Juros + multa</th><th>Pagamentos</th><th>Prioridade</th></tr></thead><tbody>`+
+    top.map((d,i)=>{const c=CALC.get(d);return `<tr><td class="n">${i+1}</td><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}">${esc(d.n)}</td><td>${esc(cidN(d.c))}</td><td><span class="st-s ${esc(d.st.split(' ')[0])}">${esc(d.st)}</span></td><td class="n">${R(c.F)}</td><td class="n">${R(c.A)}</td><td class="n ${pctClass(c.pct)}">${P(c.pct)}</td><td class="n">${R(c.sa)}</td><td class="n"><b>${R(d.aj)}</b></td><td class="n">${c.jm?R(c.jm):'—'}</td><td>${spark(d)}</td><td>${pill(c.pr)}</td></tr>`;}).join('')+'</tbody>';
+}
+function quad(f,a,r,mes,extra){const v=a-(r||0);let c=f>0.005&&v>=f*0.95&&v>0?'p':v>0.005?'h':(r||0)>0.005?'r':f>0.005?'n':(a>0.005?'p':'');
+  if(c!=='r'&&(r||0)>0.005)c+=' rs';
+  const t=`${mes}: faturado ${R(f)} · arrecadado ${R(a)}${r!=null?` (vigente ${R(v)} · recuperado ${R(r||0)})`:''} · Δ ${R(f-a)}`;
+  return `<i class="${c}"${extra||''} title="${esc(t)}"></i>`;}
+function spark(d){return `<span class="spark">${IDX.map(i=>quad(d.f[i],d.a[i],d.r?d.r[i]:null,MES[i])).join('')}</span>`;}
+$('segTop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;TOP_PR=b.dataset.v;$('segTop').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));tabTop(filtered());});
+$('segTopOrd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;TOP_ORD=b.dataset.v;$('segTopOrd').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));tabTop(filtered());});
+
+/* ---------- resumo e observações ---------- */
+function resumo(rows){
+  const C=d=>CALC.get(d), F=sum(rows.map(d=>C(d).F)), A=sum(rows.map(d=>C(d).A)), D=sum(rows.map(d=>d.aj));
+  const g=Object.entries(agrupa(rows)).map(([k,o])=>({k,...o,p:o.F?o.A/o.F:null}));
+  const li=[];
+  if(!rows.length){$('resumo').innerHTML='<li>Nenhuma matrícula no filtro atual.</li>';return;}
+  li.push(`No período <b>${esc(periodo())}</b> foram faturados <b>${R(F)}</b> e arrecadados <b>${R(A)}</b> em ${N(rows.length)} matrículas do público municipal — <b>${P(F?A/F:null)}</b> do faturado.`);
+  if(g.length>1){const s=g.filter(x=>x.F>0).sort((a,b)=>a.p-b.p);
+    li.push(`Menor arrecadação: <b>${esc(cidN(s[0].k))}</b> com <b>${P(s[0].p)}</b> do faturado. Maior: <b>${esc(cidN(s[s.length-1].k))}</b> com <b>${P(s[s.length-1].p)}</b>${s[s.length-1].p>1?' (pagou faturas de meses anteriores)':''}.`);
+    const dd=g.sort((a,b)=>b.D-a.D); li.push(`Débito em aberto de <b>${R(D)}</b>; <b>${esc(cidN(dd[0].k))}</b> responde por <b>${P(D?dd[0].D/D:null)}</b> (${R(dd[0].D)}).`);}
+  else li.push(`Débito em aberto de <b>${R(D)}</b> em ${N(rows.filter(d=>d.aj>0).length)} matrículas.`);
+  const top=rows.slice().sort((a,b)=>b.aj-a.aj).slice(0,5), t5=sum(top.map(d=>d.aj));
+  li.push(`As <b>5 maiores dívidas</b> somam <b>${R(t5)}</b> (${P(D?t5/D:null)} do débito); a maior é ${esc(top[0].n)} (${esc(cidN(top[0].c))}) com ${R(top[0].aj)}.`);
+  const sem=rows.filter(d=>C(d).sem3&&d.st==='Ativa'); if(sem.length)li.push(`<b>${N(sem.length)} matrículas ativas</b> faturaram e não tiveram arrecadação nos 3 últimos meses fechados (débito ${R(sum(sem.map(d=>d.aj)))}).`);
+  const cr=rows.filter(d=>C(d).pr==='CRÍTICA'); li.push(`<b>${N(cr.length)}</b> matrículas em prioridade <b>CRÍTICA</b>, com ${R(sum(cr.map(d=>d.aj)))} de débito.`);
+  const zero=IDX.filter(i=>sum(rows.map(d=>d.f[i]))>0&&sum(rows.map(d=>d.a[i]))===0).map(i=>MES[i]); if(zero.length)li.push(`Não há arrecadação registrada em <b>${zero.join(', ')}</b> — confirmar com a área de arrecadação se é atraso de baixa ou ausência de pagamento.`);
+  $('resumo').innerHTML=li.map(x=>`<li>${x}</li>`).join('');
+}
+function gaps(rows){
+  $('gaps').innerHTML=`<ul>
+  <li><b>Faturado e arrecadado</b> vêm dos blocos "Faturamento" e "Arrecadação" da planilha, mês a mês. A arrecadação está no mês em que o pagamento entrou, não no mês da fatura: por isso há meses acima de 100% e cidades (ex.: Tanguá) com arrecadado maior que o faturado.</li>
+  <li><b>Débito em aberto</b> é a coluna VALOR_AJUSTADO; juros e multa (VALOR_JUROS e VALOR_MULTA) são mostrados à parte. Confirme se o valor ajustado já inclui juros e multa antes de somar.</li>
+  <li><b>Prioridade de cobrança</b> usa o % arrecadado do período filtrado e o débito em aberto: ${PRIOS.map(p=>`<b>${p}</b> — ${CRIT[p]}`).join('; ')}. Matrícula sem faturamento no período é classificada só pelo débito. Os limites em R$ foram definidos para esta base e podem ser ajustados.</li>
+  <li><b>Sem arrecadação recente</b>: matrícula ativa com faturamento nos 3 últimos meses fechados e nenhuma arrecadação neles.</li>
+  ${PARCIAL?`<li><b>${MES[REF]}</b> está parcial (${N(DATA.filter(d=>d.f[REF]).length)} de ${N(DATA.length)} matrículas faturadas); compare com cuidado.</li>`:''}
+  ${(()=>{const na=DATA.filter(d=>d.na);return na.length?`<li><b>${N(na.length)} matrículas sem VALOR_AJUSTADO</b> na planilha (${[...new Set(na.map(d=>cidN(d.c)))].join(', ')}): o débito em aberto delas aparece zerado e a prioridade usa só o % arrecadado.</li>`:''})()}
+  ${DATA.some(d=>d.c==='RIO DE JANEIRO')?`<li>A base trouxe <b>${N(DATA.filter(d=>d.c==='RIO DE JANEIRO').length)} matrículas da cidade do Rio de Janeiro</b>. Elas aparecem como cidade à parte; use o filtro de cidade para tirá-las.</li>`:''}
+  <li><b>Abrir pasta</b>: escolha a pasta do computador com as Faturas de ciclo, os Acomp. de Arrecadação, o Saldo de contas e a Base Cadastral (CSV, Excel ou ZIP com os meses passados). O painel junta tudo pela matrícula: faturamento pelo ciclo da fatura (soma das rubricas), arrecadação pelo mês do arquivo (soma do Valor Pago) e débito em aberto pelo Saldo_total. Se houver dois arquivos do mesmo mês, vale o mais recente. Os arquivos são lidos só no seu navegador, nada é enviado.</li>
+  <li>Para atualizar, use <b>Abrir planilha atualizada</b> com um CSV ou Excel no mesmo layout (cabeçalho com NUM_LIGACAO, CIDADE, SIT_LIG, VALOR_AJUSTADO e os dois blocos de meses). A planilha é lida só no seu navegador.</li>
+  <li>Fonte: <b>${esc(META.file)}</b> · ${esc(META.origem)}${META.quando?' · '+esc(META.quando):''}.</li></ul>`;
+}
+
+/* ---------- lista (diálogo) ---------- */
+let LISTA=[], LCHIP='', LBUSCA='', LORD='aj', LTIT='';
+function abrirLista(tit,sub,rows,nota,cor){
+  LISTA=rows; LCHIP=''; LBUSCA=''; LORD='aj'; LTIT=tit; $('dBusca').value='';
+  $('dTit').textContent=tit; $('dSub').textContent=sub; $('dNote').innerHTML=nota+' Os quadradinhos em "Pagamentos" mostram cada mês do período: azul = houve arrecadação, bege = faturado sem arrecadação.';
+  document.querySelector('.dh').style.setProperty('--lvl',cor||'var(--azul-claro)');
+  $('dXls').hidden=!DL; desenhaLista(); const dl=$('dlg'); if(!dl.open)dl.showModal(); $('dTabWrap').scrollTop=0;
+}
+function listaVis(){const q=semAcento(LBUSCA.toLowerCase());return LISTA.filter(d=>(!LCHIP||CALC.get(d).pr===LCHIP)&&(!q||d.m.includes(q)||semAcento(d.n.toLowerCase()).includes(q)));}
+function desenhaLista(){
+  const C=d=>CALC.get(d);
+  const ord={aj:d=>d.aj,F:d=>C(d).F,A:d=>C(d).A,pct:d=>C(d).pct??-1,sa:d=>C(d).sa,jm:d=>C(d).jm};
+  const vis=listaVis().sort((a,b)=>ord[LORD](b)-ord[LORD](a));
+  const F=sum(vis.map(d=>C(d).F)),A=sum(vis.map(d=>C(d).A)),D=sum(vis.map(d=>d.aj));
+  $('dStats').innerHTML=[['Matrículas',N(vis.length)],['Faturado',R(F)],['Arrecadado · %',`${R(A)} · ${P(F?A/F:null)}`],['Débito em aberto',R(D)]].map(([l,v])=>`<div class="ds"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  const cnt=p=>LISTA.filter(d=>C(d).pr===p).length;
+  $('dChips').innerHTML=`<button type="button" class="chip${LCHIP?'':' on'}" data-p="">Todas ${N(LISTA.length)}</button>`+PRIOS.filter(cnt).map(p=>`<button type="button" class="chip${LCHIP===p?' on':''}" data-p="${p}"><i class="sd" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PCOR[p]}"></i>${p} ${N(cnt(p))}</button>`).join('');
+  const th=(k,t)=>`<th class="n sort${LORD===k?' on':''}" data-k="${k}">${t}</th>`;
+  $('dTab').innerHTML=vis.length?`<thead><tr><th class="n">#</th><th>Matrícula</th><th>Cliente</th><th>Cidade</th><th>Situação</th><th>Faturamento</th>${th('F','Faturado')}${th('A','Arrecadado')}${th('pct','% arrec.')}${th('sa','Fat. – arrec.')}${th('aj','Débito em aberto')}${th('jm','Juros + multa')}<th>Pagamentos</th><th>Último pagto</th><th>Prioridade</th></tr></thead><tbody>`+
+    vis.map((d,i)=>{const c=C(d);return `<tr><td class="n">${i+1}</td><td class="mono">${d.m}</td><td class="name" title="${esc(d.n)}${d.fa?' · '+esc(d.fa):''}">${esc(d.n)}${d.fa?`<br><span class="tf-tag">${esc(d.fa)}</span>`:''}</td><td>${esc(cidN(d.c))}</td><td><span class="st-s ${esc(d.st.split(' ')[0])}">${esc(d.st)}</span></td><td class="tf-tag">${esc(d.tf)} · ${esc(d.tl)}${d.fc?`<br>${esc(d.fc)}`:''}</td><td class="n">${R(c.F)}</td><td class="n">${R(c.A)}</td><td class="n ${pctClass(c.pct)}">${P(c.pct)}</td><td class="n">${R(c.sa)}</td><td class="n"><b>${R(d.aj)}</b></td><td class="n">${c.jm?R(c.jm):'—'}</td><td>${spark(d)}</td><td>${c.ult>=0?MES[c.ult]:'—'}</td><td>${pill(c.pr)}</td></tr>`;}).join('')+
+    `</tbody><tfoot><tr><td></td><td colspan="5">Total · ${N(vis.length)} matrículas</td><td class="n">${R(F)}</td><td class="n">${R(A)}</td><td class="n">${P(F?A/F:null)}</td><td class="n">${R(F-A)}</td><td class="n">${R(D)}</td><td class="n">${R(sum(vis.map(d=>C(d).jm)))}</td><td colspan="3"></td></tr></tfoot>`
+    :'<tbody><tr><td class="empty">Nenhuma matrícula nesta lista.</td></tr></tbody>';
+}
+$('dChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;LCHIP=b.dataset.p;desenhaLista();});
+$('dBusca').addEventListener('input',e=>{LBUSCA=e.target.value.trim();desenhaLista();});
+$('dTab').addEventListener('click',e=>{const t=e.target.closest('th.sort');if(!t)return;LORD=t.dataset.k;desenhaLista();});
+$('dClose').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close();});
+$('dXls').onclick=e=>exportar(listaVis().sort((a,b)=>b.aj-a.aj),semAcento(LTIT).replace(/[^A-Za-z0-9]+/g,'_'),e.currentTarget);
+
+/* ---------- Excel ---------- */
+let DL=null, toastT=0;
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,4500);}
+const DL_LOCAL={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return {status:'saved'};}};
+if(!(window.claude&&window.claude.use))DL=DL_LOCAL;
+(async()=>{if(DL){$('btnXls').hidden=false;return render();}try{DL=window.claude&&window.claude.use?await window.claude.use('downloads'):null;}catch(e){DL=null;}
+  if(DL){$('btnXls').hidden=false;render();}})();
+function exportar(rows,nome,btn){
+  if(!DL){toast('Download indisponível nesta visualização.');return;}
+  if(!window.XLSX){toast('O gerador de Excel não carregou. Recarregue a página.');return;}
+  if(!rows.length){toast('Nenhuma matrícula para baixar com o filtro atual.');return;}
+  const C=d=>CALC.get(d);
+  const cols=[['Matrícula',d=>d.m,null,12],['Cliente',d=>d.n,null,44],['Cidade',d=>cidN(d.c),null,14],['Agrupamento (fatura)',d=>d.fa||'',null,40],['Medidor',d=>d.h,null,14],['Tipo de ligação',d=>d.tl,null,14],['Tipo de faturamento',d=>d.tf,null,14],['Situação',d=>d.st,null,12],['Faturamento do ciclo',d=>d.fc||'',null,22],
+    ['Prioridade',d=>C(d).pr,null,11],[`Faturado ${periodo()}`,d=>C(d).F,'#,##0.00',16],[`Arrecadado ${periodo()}`,d=>C(d).A,'#,##0.00',16],['% arrecadado',d=>C(d).pct,'0.0%',12],['Fat. – arrec.',d=>C(d).sa,'#,##0.00',14],
+    ['Débito em aberto (valor ajustado)',d=>d.aj,'#,##0.00',16],['Juros',d=>d.j,'#,##0.00',11],['Multa',d=>d.mu,'#,##0.00',11],['Sem arrecadação 3 meses',d=>C(d).sem3?'Sim':'Não',null,12],['Último mês com arrecadação',d=>C(d).ult>=0?MES[C(d).ult]:'',null,12],
+    ...IDX.map(i=>[`Fat ${MES[i]}`,d=>d.f[i]||null,'#,##0.00',11]),...IDX.map(i=>[`Arr ${MES[i]}`,d=>d.a[i]||null,'#,##0.00',11])];
+  const aoa=[cols.map(c=>c[0]),...rows.map(d=>cols.map(c=>{const v=c[1](d);return v==null?'':v;}))];
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  cols.forEach((c,j)=>{if(!c[2])return;for(let i=1;i<=rows.length;i++){const r=XLSX.utils.encode_cell({r:i,c:j});if(ws[r]&&typeof ws[r].v==='number')ws[r].z=c[2];}});
+  ws['!cols']=cols.map(c=>({wch:c[3]})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cols.length-1}})};
+  const info=[['Público Municipal – '+nome.replace(/_/g,' ')],[],['Matrículas',rows.length],['Período',periodo()],['Cidades',SEL.cid.size?[...SEL.cid].map(cidN).join(', '):'Todas'],['Situação',SEL.sit.size?[...SEL.sit].join(', '):'Todas'],['Faturamento',SEL.tf.size?[...SEL.tf].join(', '):'Todos'],['Critérios de prioridade',PRIOS.map(p=>p+': '+CRIT[p]).join(' | ')],['Fonte',`${META.file} · ${META.origem}`],['Gerado em',dtBR(new Date())]];
+  const wi=XLSX.utils.aoa_to_sheet(info); wi['!cols']=[{wch:24},{wch:90}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Matrículas'); XLSX.utils.book_append_sheet(wb,wi,'Filtro');
+  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  const fname=`PublicoMunicipal_${nome}_${semAcento(MES[IDX[IDX.length-1]]||'').replace('/','')}${SEL.cid.size===1?'_'+semAcento(cidN([...SEL.cid][0])).replace(/\s+/g,''):''}.xlsx`;
+  if(btn)btn.disabled=true;
+  DL.save({filename:fname,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})
+    .then(r=>{if(r&&r.status==='saved')toast(`Arquivo ${fname} salvo.`);})
+    .catch(e=>{const c=e&&e.code;if(c==='declined')return;toast(c==='rate_limited'?'Já existe um download aguardando confirmação.':c==='too_large'?'Arquivo grande demais para baixar aqui.':'Não foi possível baixar o arquivo nesta visualização.');})
+    .finally(()=>{if(btn)btn.disabled=false;});
+}
+$('btnXls').onclick=e=>exportar(filtered().sort((a,b)=>a.c.localeCompare(b.c)||b.aj-a.aj),'Base_filtrada',e.currentTarget);
+
+/* ---------- abrir planilha atualizada ---------- */
+function numBR(v){if(typeof v==='number')return v;let s=String(v??'').trim();if(!s||s==='-')return 0;if(/e/i.test(s)){const x=parseFloat(s.replace(/[R$\s]/g,'').replace(',','.'));return isNaN(x)?0:Math.round(x*100)/100;}const neg=/^-/.test(s)||/^\(.*\)$/.test(s);s=s.replace(/[R$\s()\-]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?0:(neg?-n:n);}
+const MABR=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function rotMes(v){if(typeof v==='number'&&window.XLSX){const p=XLSX.SSF.parse_date_code(v);if(p)return `${MABR[p.m-1]}/${String(p.y).slice(2)}`;}return String(v??'').trim().toLowerCase();}
+function lerMatriz(m){
+  const hi=m.findIndex(r=>r&&r.some(c=>String(c).trim().toUpperCase()==='NUM_LIGACAO'));
+  if(hi<0)throw new Error('Não encontrei o cabeçalho NUM_LIGACAO na planilha.');
+  const h=m[hi].map(c=>String(c??'').trim()), col=n=>{const i=h.findIndex(x=>x.toUpperCase()===n);if(i<0)throw new Error(`Coluna ${n} não encontrada.`);return i;};
+  const iM=col('NUM_LIGACAO'),iN=col('NOM_CLIENTE'),iC=col('CIDADE'),iMu=col('VALOR_MULTA'),iAj=col('VALOR_AJUSTADO'),iJ=col('VALOR_JUROS');
+  const opt=n=>h.findIndex(x=>x.toUpperCase()===n);
+  const iH=opt('NUM_MEDIDOR'),iTl=opt('TIPO_LIGACAO'),iTf=opt('TIPO_FATURAMENTO'),iSt=opt('SIT_LIG'),iFa=opt('FATURAO');
+  const nc=c=>semAcento(String(c??'')).toUpperCase().replace(/\s+/g,' ').trim(), z=v=>{v=String(v??'').trim();return v==='0'?'':v;};
+  const tot=h.map((x,i)=>/^total/i.test(x)?i:-1).filter(i=>i>iMu);
+  if(tot.length<2)throw new Error('Não encontrei os dois blocos de meses (Faturamento e Arrecadação) terminando em "Total Geral".');
+  const f0=iMu+1, f1=tot[0], a0=tot[0]+1, a1=tot[1], iFc=h.findIndex((x,i)=>i>a1&&/^FATURAMENTO/i.test(x));
+  const months=m[hi].slice(f0,f1).map(rotMes);
+  if(a1-a0!==months.length)throw new Error('Os blocos de faturamento e arrecadação têm quantidades de meses diferentes.');
+  const rows=[];
+  for(let r=hi+1;r<m.length;r++){const x=m[r];if(!x||!String(x[iM]??'').trim())continue;
+    rows.push({m:String(x[iM]).trim(),n:String(x[iN]??'').trim(),c:nc(x[iC]),fa:iFa<0?'':z(x[iFa]),h:iH<0?'':String(x[iH]??'').trim(),tl:iTl<0?'':String(x[iTl]??'').trim(),tf:iTf<0?'':String(x[iTf]??'').trim(),st:iSt<0?'Ativa':(z(x[iSt])||'Sem informação'),
+      aj:numBR(x[iAj]),j:numBR(x[iJ]),mu:numBR(x[iMu]),f:months.map((_,k)=>numBR(x[f0+k])),a:months.map((_,k)=>numBR(x[a0+k])),fc:iFc<0?'':String(x[iFc]??'').trim(),...(String(x[iAj]??'').trim()===''?{na:1}:{})});}
+  if(!rows.length)throw new Error('A planilha não tem linhas de matrícula.');
+  return {months,rows};
+}
+function parseCSV(t){t=t.replace(/^﻿/,'');const sep=(t.split('\n').slice(0,3).join('').match(/;/g)||[]).length>=(t.split('\n').slice(0,3).join('').match(/,/g)||[]).length?';':',';
+  const out=[];let row=[],cur='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===sep){row.push(cur);cur='';}else if(ch==='\n'){row.push(cur.replace(/\r$/,''));out.push(row);row=[];cur='';}else cur+=ch;}
+  if(cur||row.length){row.push(cur);out.push(row);}return out;}
+$('btnArquivo').onclick=()=>$('inFile').click();
+$('inFile').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f)return;
+  const msg=$('srcMsg'); msg.hidden=false; msg.className='msg'; msg.textContent='Lendo '+f.name+'…';
+  try{
+    let m;
+    if(/\.csv$/i.test(f.name)){const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes(String.fromCharCode(0xFFFD)))t=new TextDecoder('windows-1252').decode(buf);m=parseCSV(t);}
+    else{if(!window.XLSX)throw new Error('O leitor de Excel não carregou. Recarregue a página.');const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+      let ok=null;for(const n of wb.SheetNames){const mm=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});if(mm.some(r=>r.some(c=>String(c).trim().toUpperCase()==='NUM_LIGACAO'))){ok=mm;break;}}
+      if(!ok)throw new Error('Nenhuma aba tem o cabeçalho NUM_LIGACAO.');m=ok;}
+    const base=lerMatriz(m);
+    carregar(base,{file:f.name,origem:'planilha aberta agora (só neste navegador)',quando:dtBR(new Date()),published:false});
+    msg.textContent=`${f.name}: ${N(base.rows.length)} matrículas carregadas.`;
+  }catch(err){msg.className='msg err';msg.textContent='Não foi possível ler a planilha: '+(err.message||err);}
+};
+$('btnBase').onclick=()=>{$('srcMsg').hidden=true;carregar(BASE,{...META_BASE,published:true});};
+$('btnReset').onclick=()=>{anoPadrao();SEL.cid.clear();SEL.sit.clear();SEL.tf.clear();SEL.fa.clear();$('fBusca').value='';montarFiltros();render();};
+let buscaT=0; $('fBusca').addEventListener('input',()=>{clearTimeout(buscaT);buscaT=setTimeout(render,200);});
+
+/* ---------- leitura de pasta (Faturas, Arrecadação, Saldo, Cadastro; CSV, Excel e ZIP) ---------- */
+const PASTA=(()=>{
+  const MNOME={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+  const norm=s=>semAcento(String(s??'')).toLowerCase().replace(/\s+/g,' ').trim();
+  const numBRs=s=>{s=String(s??'').trim().replace(/^"|"$/g,'');if(!s)return 0;if(/^-?\d+(\.\d+)?(e-?\d+)?$/i.test(s))return +s;const neg=s.startsWith('-');s=s.replace(/[^\d,]/g,'').replace(',','.');const v=parseFloat(s)||0;return neg?-v:v;};
+  const ym=(y,m)=>`${y}-${String(m).padStart(2,'0')}`;
+  const serial=v=>{v=String(v??'').trim();if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Date.UTC(1899,11,30)+(+v)*864e5);return `${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`;}if(/^\d{4}-\d{2}-\d{2}/.test(v)){const [y,m,dd]=v.slice(0,10).split('-');return `${dd}/${m}/${y}`;}return v;};
+  const deU=s=>s.replace(/#U([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  const base=n=>deU(String(n).split(/[\\/]/).pop());
+  const fmtGB=b=>b>=1e9?(b/1e9).toLocaleString('pt-BR',{maximumFractionDigits:2})+' GB':(b/1e6).toLocaleString('pt-BR',{maximumFractionDigits:0})+' MB';
+
+  /* ---- ZIP (central directory; dados lidos sob demanda com File.slice) ---- */
+  async function zipEntries(file){
+    const tail=Math.min(file.size,66000), tb=new DataView(await file.slice(file.size-tail).arrayBuffer());
+    let e=-1; for(let i=tail-22;i>=0;i--){if(tb.getUint32(i,true)===0x06054b50){e=i;break;}}
+    if(e<0)throw new Error('ZIP inválido ou corrompido');
+    let n=tb.getUint16(e+10,true), cdSize=tb.getUint32(e+12,true), cdOff=tb.getUint32(e+16,true);
+    if(cdOff===0xFFFFFFFF||n===0xFFFF){ // ZIP64
+      const loc=e-20; if(loc>=0&&tb.getUint32(loc,true)===0x07064b50){const z64=Number(tb.getBigUint64(loc+8,true));const zb=new DataView(await file.slice(z64,z64+56).arrayBuffer());n=Number(zb.getBigUint64(32,true));cdSize=Number(zb.getBigUint64(40,true));cdOff=Number(zb.getBigUint64(48,true));}
+    }
+    const cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer()), u8=new Uint8Array(cd.buffer), out=[]; let p=0;
+    for(let k=0;k<n&&p+46<=cd.byteLength;k++){
+      if(cd.getUint32(p,true)!==0x02014b50)break;
+      const flag=cd.getUint16(p+8,true),method=cd.getUint16(p+10,true),tm=cd.getUint16(p+12,true),dt=cd.getUint16(p+14,true);
+      let csz=cd.getUint32(p+20,true),usz=cd.getUint32(p+24,true);const nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true);let off=cd.getUint32(p+42,true);
+      const nb=u8.subarray(p+46,p+46+nl), name=deU(new TextDecoder(flag&0x800?'utf-8':'windows-1252').decode(nb));
+      let q=p+46+nl; const xe=q+xl; while(q+4<=xe){const id=cd.getUint16(q,true),sz=cd.getUint16(q+2,true);if(id===1){let r=q+4;if(usz===0xFFFFFFFF){usz=Number(cd.getBigUint64(r,true));r+=8;}if(csz===0xFFFFFFFF){csz=Number(cd.getBigUint64(r,true));r+=8;}if(off===0xFFFFFFFF){off=Number(cd.getBigUint64(r,true));}}q+=4+sz;}
+      const date=new Date(1980+(dt>>9),((dt>>5)&15)-1,dt&31,tm>>11,(tm>>5)&63,(tm&31)*2);
+      if(!name.endsWith('/'))out.push({name,method,csz,usz,off,date:+date});
+      p+=46+nl+xl+cl;
+    }
+    return out;
+  }
+  async function zipStream(file,en){
+    const lh=new DataView(await file.slice(en.off,en.off+30).arrayBuffer());
+    if(lh.getUint32(0,true)!==0x04034b50)throw new Error('ZIP com entrada inválida: '+en.name);
+    const start=en.off+30+lh.getUint16(26,true)+lh.getUint16(28,true), raw=file.slice(start,start+en.csz).stream();
+    if(en.method===0)return raw; if(en.method===9)throw new Error('o ZIP foi criado com compressão Deflate64 (comum em arquivos grandes compactados pelo Windows). Recompacte com 7-Zip ou WinRAR no formato ZIP normal, ou extraia o arquivo na pasta'); if(en.method!==8)throw new Error('compressão do ZIP não suportada (método '+en.method+')');
+    if(typeof DecompressionStream==='undefined')throw new Error('Este navegador não abre ZIP. Use Chrome ou Edge atualizados.');
+    return raw.pipeThrough(new DecompressionStream('deflate-raw'));
+  }
+  async function zipText(file,en){const r=(await zipStream(file,en)).getReader(),parts=[];let n=0;for(;;){const {done,value}=await r.read();if(done)break;parts.push(value);n+=value.length;}const u=new Uint8Array(n);let o=0;for(const p of parts){u.set(p,o);o+=p.length;}return new TextDecoder('utf-8').decode(u);}
+
+  // grupo/regional do arquivo: R1, R4, grupo 76… (arquivos de grupos diferentes do mesmo mês são somados)
+  const tagDe=(tipo,path)=>{for(const t of path.split(' / ').reverse()){const x=norm(t);
+      if(tipo==='arr'){const m=x.match(/(?:^|[^a-z0-9])r ?(\d{1,2})(?![0-9])/);if(m)return 'R'+m[1];}
+      if(tipo==='fat'){const m=x.match(/grupo ?(\d+)/)||x.match(/\(ciclo ?(\d+)\)/);if(m)return 'grupo '+m[1];}}
+    return '';};
+  /* ---- classificação pelo cabeçalho ---- */
+  function classificar(h){
+    const H=h.map(norm), has=re=>H.findIndex(x=>re.test(x));
+    const iK=has(/^(num_ligacao|n\.? ?da ligacao|n[ºo°]? ?ligacao|n\. ligacao|matricula|ligacao)$/);
+    if(iK<0)return null;
+    if(has(/^valor parcela$/)>=0)return {tipo:'fat',iK,iV:has(/^valor parcela$/),iRef:has(/^referencia de leitura$/),iFt:has(/^faturamento$/),iNm:has(/^nome cliente$/),iLoc:has(/^nome da localidade$/),iSl:has(/^situacao ligacao$/)};
+    if(has(/^valor pago$/)>=0)return {tipo:'arr',iK,iV:has(/^valor pago$/),iDp:has(/^data pagto\.?$/),iVen:has(/^vencimento$/)};
+    if(has(/saldo/)>=0&&has(/^cidade$/)<0)return {tipo:'sal',iK,iS:has(/saldo/),iJ:has(/juros/),iMu:has(/multa/),iQ:has(/contas/)};
+    if(has(/^cidade$/)>=0)return {tipo:'cad',iK,h};
+    return null;
+  }
+  const splitCSV=(t,sep)=>{const o=[];let cur='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}else if(c==='"')q=true;else if(c===sep){o.push(cur);cur='';}else cur+=c;}o.push(cur.replace(/\r$/,''));return o;};
+
+  /* ---- CSV em fluxo: só decodifica as linhas das matrículas do cadastro ---- */
+  async function lerCSV(stream,nome,S,onRow,onBytes){
+    const r=stream.getReader(); let rest=null, hdr=null, cls=null, dec=null, sep=';', n=0, fast=false;
+    const keyAt=(b,s,e)=>{let i=s; if(b[i]===0xEF&&b[i+1]===0xBB&&b[i+2]===0xBF)i+=3; if(b[i]===34)i++; let v=0,d=0; while(i<e){const c=b[i]; if(c<48||c>57)break; v=v*10+(c-48); i++; d++;} return d?v:-1;};
+    const linha=(b,s,e)=>{
+      if(e>s&&b[e-1]===13)e--; if(e<=s)return;
+      if(!hdr){
+        let t; try{t=new TextDecoder('utf-8',{fatal:true}).decode(b.subarray(s,e));dec=new TextDecoder('utf-8');}catch(_){t=new TextDecoder('windows-1252').decode(b.subarray(s,e));dec=new TextDecoder('windows-1252');}
+        t=t.replace(/^﻿/,''); if(/^sep=/i.test(t)){sep=t.slice(4,5)||';';return;}
+        if(!t.includes(';')&&!t.includes(','))return; if(!t.includes(';'))sep=',';
+        const h=splitCSV(t,sep).map(x=>x.trim()), c=classificar(h); if(!c)return;
+        hdr=h; cls=c; fast=c.iK===0; onRow(null,hdr,cls); return;
+      }
+      if(fast){const k=keyAt(b,s,e); if(k<0||!S.has(k))return;}
+      const f=splitCSV(dec.decode(b.subarray(s,e)),sep); const k=+String(f[cls.iK]).replace(/\D/g,''); if(!S.has(k))return;
+      n++; onRow(f,hdr,cls,k);
+    };
+    for(;;){
+      const {done,value}=await r.read(); if(done)break; onBytes(value.length);
+      let b=value, p=0;
+      if(rest){const nl=b.indexOf(10); if(nl<0){const t=new Uint8Array(rest.length+b.length);t.set(rest);t.set(b,rest.length);rest=t;continue;} const t=new Uint8Array(rest.length+nl);t.set(rest);t.set(b.subarray(0,nl),rest.length);linha(t,0,t.length);rest=null;p=nl+1;}
+      for(;;){const nl=b.indexOf(10,p); if(nl<0)break; linha(b,p,nl); p=nl+1; if(!hdr&&p>2e6)break;}
+      if(!hdr&&p>2e6){r.cancel();return {cls:null,n:0};}
+      if(p<b.length)rest=b.slice(p);
+    }
+    if(rest)linha(rest,0,rest.length);
+    return {cls,n};
+  }
+
+  /* ---- XLSX grande em fluxo (lê a planilha XML linha a linha) ---- */
+  async function lerXLSXstream(file,S,onRow,onBytes){
+    const ens=await zipEntries(file), sh=ens.filter(e=>/^xl\/worksheets\/sheet\d+\.xml$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))[0];
+    if(!sh)throw new Error('planilha sem abas');
+    let sst=[]; const se=ens.find(e=>/^xl\/sharedStrings\.xml$/i.test(e.name));
+    if(se){const t=await zipText(file,se);sst=[...t.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>[...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join(''));}
+    const ent=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+    const col=s=>{let n=0;for(const c of s)n=n*26+c.charCodeAt(0)-64;return n-1;};
+    const cells=row=>{const o=[];for(const m of row.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const a=m[2]||'',x=m[3]||'';let v='';if(/t="s"/.test(a)){const mm=x.match(/<v>([^<]*)<\/v>/);v=mm?sst[+mm[1]]??'':'';}else if(/t="inlineStr"/.test(a)){v=[...x.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(y=>y[1]).join('');}else{const mm=x.match(/<v>([^<]*)<\/v>/);v=mm?mm[1]:'';}o[col(m[1])]=ent(v);}for(let i=0;i<o.length;i++)if(o[i]===undefined)o[i]='';return o;};
+    const r=(await zipStream(file,sh)).getReader(), td=new TextDecoder('utf-8'); let buf='', hdr=null, cls=null, kre=null, n=0;
+    for(;;){
+      const {done,value}=await r.read(); if(done)break; onBytes(value.length*file.size/Math.max(1,sh.usz)); buf+=td.decode(value,{stream:true});
+      let p=0;
+      for(;;){const e=buf.indexOf('</row>',p); if(e<0)break; const s=buf.lastIndexOf('<row',e); const row=buf.slice(s,e); p=e+6;
+        if(!hdr){const h=cells(row).map(x=>String(x).trim()); const c=classificar(h); if(c){hdr=h;cls=c;onRow(null,hdr,cls);let L='',x=c.iK+1;while(x>0){const m=(x-1)%26;L=String.fromCharCode(65+m)+L;x=(x-1-m)/26|0;}kre=new RegExp(`<c r="${L}\\d+"[^>]*>(?:<v>([^<]*)</v>|<is><t[^>]*>([^<]*)</t></is>)`);} continue;}
+        const km=row.match(kre); let k=-1; if(km){const v=km[1]??km[2]; if(/t="s"/.test(km[0])&&km[1]!=null)k=+String(sst[+km[1]]||'').replace(/\D/g,''); else k=+String(v).replace(/\D/g,'');}
+        if(!S.has(k))continue; n++; onRow(cells(row),hdr,cls,k);
+      }
+      buf=buf.slice(p);
+    }
+    return {cls,n,usz:sh.usz};
+  }
+
+  /* ---- leitura da pasta ---- */
+  async function ler(files,onProg){
+    const log=[], av=[];
+    const fil=[...files].filter(f=>!/^~\$|^\./.test(base(f.name))&&/\.(csv|txt|xlsx|xlsm|xls|zip)$/i.test(f.name));
+    if(!fil.length)throw new Error('A pasta não tem arquivos CSV, Excel ou ZIP.');
+    const pasta=(fil[0].webkitRelativePath||'').split('/')[0]||'arquivos selecionados';
+    // 1) cadastro: Excel/CSV pequenos com NUM_LIGACAO + CIDADE
+    const cads=[], pend=[]; const memo=new Map();
+    for(const f of fil){
+      if(/(^|[^a-z])lest/i.test(semAcento(base(f.name)))){log.push({arq:base(f.name),st:'ignorado',obs:'lista do Leste (descartada)'});continue;}
+      if(/\.(xlsx|xlsm|xls)$/i.test(f.name)&&f.size<15e6){
+        if(!window.XLSX){log.push({arq:base(f.name),st:'erro',obs:'leitor de Excel não carregou'});continue;}
+        const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); let ok=false;
+        for(const sn of wb.SheetNames){const m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+          for(let i=0;i<Math.min(m.length,30);i++){const h=(m[i]||[]).map(x=>String(x).trim());let c=classificar(h);
+if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pend.push(f);break;}}
+          if(ok)break;}
+        if(!ok)log.push({arq:base(f.name),st:'ignorado',obs:'não reconheci o tipo de planilha'});
+      }else pend.push(f);
+    }
+    let cadRows=null, cadNome='';
+    if(cads.length){
+      cadRows=[]; const vis=new Map(), nomes=[];
+      for(const f of cads.sort((a,b)=>b.lastModified-a.lastModified)){
+        const {m,hi,cls}=memo.get(f),h=m[hi].map(x=>String(x).trim());
+        const ix=re=>h.findIndex(x=>re.test(norm(x))), z=v=>{v=String(v??'').trim();return v==='0'?'':v;}, nc=c=>semAcento(String(c??'')).toUpperCase().replace(/\s+/g,' ').trim();
+        const iN=ix(/^(nom_cliente|nome cliente|nome do cliente|cliente|nome)$/),iC=ix(/^(cidade|municipio|nome da localidade|localidade)$/),iFa=ix(/^(faturao|agrupamento)$/),iH=ix(/^(num_medidor|medidor|hidrometro)$/),iTl=ix(/^tipo_ligacao$/),iTf=ix(/^tipo_faturamento$/),iSt=ix(/^(sit_lig|situacao|situacao ligacao)$/);
+        let n=0;
+        for(let r=hi+1;r<m.length;r++){const x=m[r]; const k=+String(x?.[cls.iK]??'').replace(/\D/g,''); if(!k)continue; n++;
+          const novo=({m:String(k),n:iN<0?'':String(x[iN]??'').trim(),fa:iFa<0?'':(v=>/^sem agrupamento$/i.test(v)?'':v)(z(x[iFa])),c:iC<0?'':nc(x[iC]),h:iH<0?'':z(x[iH]),tl:iTl<0?'':z(x[iTl]),tf:iTf<0?'':z(x[iTf]),st:iSt<0?'':(z(x[iSt]).replace(/^[A-Z]-/,'')),cad:base(f.name)});
+          if(vis.has(k)){const o=vis.get(k);for(const q of ['n','fa','c','h','tl','tf','st'])if(!o[q]&&novo[q])o[q]=novo[q];o.cad+=' + '+novo.cad;}else{vis.set(k,novo);cadRows.push(novo);}}
+        nomes.push(base(f.name)); log.push({arq:base(f.name),st:'ok',tipo:'Cadastro de matrículas',obs:`${N(n)} matrículas`});
+      }
+      cadNome=nomes.join(' + ');
+    }else{
+      cadRows=BASE.rows.map(d=>({m:d.m,n:d.n,fa:d.fa,c:d.c,h:d.h,tl:d.tl,tf:d.tf,st:d.st}));
+      av.push(`Não achei o cadastro de matrículas (Excel com NUM_LIGACAO). Usei a lista de ${N(cadRows.length)} matrículas da base publicada.`);
+    }
+    const S=new Set(cadRows.map(d=>+d.m));
+    // 2) monta a fila de leitura (arquivos e entradas de ZIP)
+    const fila=[];
+    for(const f of pend){
+      if(/\.zip$/i.test(f.name)){
+        let ens; try{ens=await zipEntries(f);}catch(err){log.push({arq:base(f.name),st:'erro',obs:err.message});continue;}
+        const us=ens.filter(e=>/\.(csv|txt|xlsx|xlsm|xls)$/i.test(e.name)&&!/^__MACOSX\//.test(e.name));
+        if(!us.length)log.push({arq:base(f.name),st:'ignorado',obs:'ZIP sem CSV ou Excel dentro'});
+        us.forEach(e=>fila.push({f,en:e,nome:base(e.name),zip:base(f.name),path:base(f.name)+' / '+base(e.name),tam:e.usz,data:e.date}));
+      }else fila.push({f,nome:base(f.name),path:base(f.name),tam:memo.has(f)?0:f.size,data:f.lastModified});
+    }
+    const TOT=fila.reduce((s,x)=>s+x.tam,0)||1; let feito=0;
+    // 3) lê e agrega por arquivo
+    const lidos=[];
+    for(const it of fila){
+      const ag={fat:new Map(),ft:new Map(),arr:new Map(),rec:new Map(),dia:new Map(),dp:new Map(),sal:new Map(),inf:new Map()}; let cls=null, n=0, ini=feito;
+      const onBytes=b=>{feito+=b;onProg(feito/TOT,it.nome,feito,TOT);};
+      const onRow=(f,h,c,k)=>{ if(!f){cls=c;return;}
+        if(c.tipo==='fat'){let mk=null;const rf=c.iRef>=0?serial(f[c.iRef]).match(/(\d{1,2})\/(\d{4})/):null;if(rf)mk=ym(rf[2],+rf[1]);else{const fm=it.nome.match(/(\d{1,2})[-_.](\d{4})/);if(fm)mk=ym(fm[2],+fm[1]);}if(!mk)return;
+          const mm=ag.fat.get(mk)||new Map();ag.fat.set(mk,mm);mm.set(k,(mm.get(k)||0)+numBRs(f[c.iV]));if(c.iFt>=0){const t=ag.ft.get(mk)||new Map();ag.ft.set(mk,t);t.set(k,String(f[c.iFt]).trim());}const o=ag.inf.get(k);if(!o||o.mk<=mk)ag.inf.set(k,{mk,n:c.iNm>=0?String(f[c.iNm]).trim():'',c:c.iLoc>=0?String(f[c.iLoc]).trim():'',st:c.iSl>=0?String(f[c.iSl]).trim().replace(/^[A-Z]-/,''):''});}
+        else if(c.tipo==='arr'){const vp=numBRs(f[c.iV]);ag.arr.set(k,(ag.arr.get(k)||0)+vp);const d=c.iDp>=0?serial(f[c.iDp]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/):null;const ve=c.iVen>=0?serial(f[c.iVen]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/):null;if(d&&ve&&(+ve[3]*12+ +ve[2])<(+d[3]*12+ +d[2]))ag.rec.set(k,(ag.rec.get(k)||0)+vp);if(d){const key=ym(d[3],+d[2]);ag.dp.set(key,(ag.dp.get(key)||0)+1);const n8=d[3]+d[2].padStart(2,'0')+d[1].padStart(2,'0');if(!ag.maxd||n8>ag.maxd)ag.maxd=n8;const dk=`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`,isR=!!(ve&&(+ve[3]*12+ +ve[2])<(+d[3]*12+ +d[2]));const mm=ag.dia.get(k)||{};ag.dia.set(k,mm);const o=mm[dk]||(mm[dk]=[0,0]);o[0]+=vp;if(isR)o[1]+=vp;}}
+        else if(c.tipo==='sal'){ag.sal.set(k,{aj:numBRs(f[c.iS]),j:c.iJ>=0?numBRs(f[c.iJ]):0,mu:c.iMu>=0?numBRs(f[c.iMu]):0,q:c.iQ>=0?numBRs(f[c.iQ]):0});}
+      };
+      try{
+        if(memo.has(it.f)){const {m,hi,cls:c}=memo.get(it.f),h=m[hi].map(x=>String(x).trim());onRow(null,h,c);for(let r=hi+1;r<m.length;r++){const x=(m[r]||[]).map(v=>String(v??''));const k=+x[c.iK].replace(/\D/g,'');if(S.has(k)){n++;onRow(x,h,c,k);}}}
+        else if(/\.(xlsx|xlsm)$/i.test(it.nome)){
+          const src=it.en?await new Response(await zipStream(it.f,it.en)).blob():it.f;
+          const res=await lerXLSXstream(src,S,onRow,b=>onBytes(b*(it.en?it.tam/Math.max(1,src.size):1)));n=res.n;feito=ini+it.tam;
+        }else if(/\.xls$/i.test(it.nome))throw new Error('formato .xls antigo: salve como .xlsx ou CSV');
+        else{const st=it.en?await zipStream(it.f,it.en):it.f.stream();const res=await lerCSV(st,it.nome,S,onRow,onBytes);n=res.n;feito=ini+it.tam;}
+      }catch(err){log.push({arq:it.nome,zip:it.zip,st:'erro',obs:err.message||String(err)});feito=ini+it.tam;continue;}
+      if(!cls){log.push({arq:it.nome,zip:it.zip,st:'ignorado',obs:'não reconheci o tipo de arquivo pelo cabeçalho'});continue;}
+      if(cls.tipo==='cad'){log.push({arq:it.nome,zip:it.zip,st:'ignorado',obs:'outro cadastro (usei o mais recente)'});continue;}
+      let mes=null;
+      if(cls.tipo==='arr'){const nm=norm(it.nome);const mn=Object.keys(MNOME).find(x=>nm.includes(x));const dp=[...ag.dp.entries()].sort((a,b)=>b[1]-a[1]);const yy=it.nome.match(/20\d{2}/)||(it.zip||'').match(/20\d{2}/);
+        const rn=nm.replace(/\.(csv|txt|xlsx|xlsm)$/,'').match(/(?:^|[^a-z0-9])r ?\d{1,2} ?- ?(\d{1,2})(?![0-9])/);
+        const num=rn&&+rn[1]>=1&&+rn[1]<=12?+rn[1]:(mn?MNOME[mn]:null);
+        if(num){const ano=yy?yy[0]:(dp.find(([k])=>+k.slice(5)===num)?.[0].slice(0,4)||(dp[0]?.[0].slice(0,4))||String(new Date().getFullYear()));mes=ym(ano,num);}
+        else if(dp[0])mes=dp[0][0];
+        else{const h=new Date();mes=ym(h.getFullYear(),h.getMonth()+1);}
+        if(!mes){log.push({arq:it.nome,zip:it.zip,st:'ignorado',obs:'não consegui saber o mês da arrecadação'});continue;}}
+      lidos.push({it,cls,ag,n,mes});
+    }
+    // 4) resolve duplicados (mesmo tipo e mês: vale o arquivo mais recente)
+    const pick=new Map(); const chave=(t,m)=>t+'|'+m;
+    for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];
+      for(const m of ms){const k=chave(L.cls.tipo,m)+'|'+tagDe(L.cls.tipo,L.it.path),o=pick.get(k);if(!o||L.it.data>o.it.data||(L.it.data===o.it.data&&L.it.tam>o.it.tam))pick.set(k,L);}}
+    const FAT=new Map(),FT=new Map(),ARR=new Map(),REC=new Map(),INF=new Map(); let temRec=false; let SAL=null, salNome='';
+    const soma=(dst,m,src)=>{const d=dst.get(m)||new Map();dst.set(m,d);for(const [k,v] of src)d.set(k,(d.get(k)||0)+v);};
+    const sals=[];
+    for(const [k,L] of pick){const [t,m]=k.split('|');if(t==='fat'){soma(FAT,m,L.ag.fat.get(m));const d=FT.get(m)||new Map();FT.set(m,d);for(const [x,v] of (L.ag.ft.get(m)||[]))d.set(x,v);}else if(t==='arr'){soma(ARR,m,L.ag.arr);soma(REC,m,L.ag.rec);if(L.cls.iVen>=0&&L.cls.iDp>=0)temRec=true;}else sals.push(L);}
+    for(const L of lidos)for(const [k,o] of L.ag.inf){const p=INF.get(k);if(!p||p.mk<=o.mk)INF.set(k,o);}
+    if(sals.length){SAL=new Map();sals.forEach(L=>{for(const [k,v] of L.ag.sal)SAL.set(k,v);});salNome=sals.map(L=>L.it.nome).join(' + ');}
+    const TIPO={fat:'Faturamento',arr:'Arrecadação',sal:'Saldo de contas'};
+    for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];const tg=tagDe(L.cls.tipo,L.it.path);const usados=ms.filter(m=>pick.get(chave(L.cls.tipo,m)+'|'+tg)===L);
+      const rot=m=>m==='saldo'?'':mesLbl(`${MABR[+m.slice(5)-1]}/${m.slice(2,4)}`);
+      log.push({arq:L.it.nome,zip:L.it.zip,st:usados.length?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(tg?` (${tg})`:''),mes:ms.map(rot).filter(Boolean).join(', '),obs:usados.length?`${N(L.n)} linhas das matrículas do cadastro`:'mesmo mês já lido em arquivo mais recente'});}
+    // 5) monta a base no formato do painel
+    const meses=[...new Set([...FAT.keys(),...ARR.keys()])].sort();
+    if(!meses.length)throw new Error('Não encontrei arquivos de faturamento nem de arrecadação na pasta.');
+    const ult=[...FAT.keys()].sort().pop();
+    const rows=cadRows.map(d=>{const k=+d.m,s=SAL?SAL.get(k):null,inf=INF.get(k);
+      if(inf){if(!d.n)d.n=inf.n;if(!d.c)d.c=semAcento(inf.c).toUpperCase();if(!d.st)d.st=inf.st||'';}
+      if(!d.c)d.c='SEM CIDADE'; if(!d.st)d.st='Sem informação';
+      return {...d,aj:s?Math.round(s.aj*100)/100:0,j:s?Math.round(s.j*100)/100:0,mu:s?Math.round(s.mu*100)/100:0,...(SAL?{}:{na:1}),
+        f:meses.map(m=>Math.round((FAT.get(m)?.get(k)||0)*100)/100),a:meses.map(m=>Math.round((ARR.get(m)?.get(k)||0)*100)/100),...(temRec?{r:meses.map(m=>Math.round((REC.get(m)?.get(k)||0)*100)/100)}:{}),
+        fc:ult?(FT.get(ult)?.get(k)||'Não encontrado no ciclo'):''};});
+    if(!SAL)av.push('Não achei o arquivo de saldo de contas (coluna Saldo_total): o débito em aberto ficou zerado.');
+    const semFat=rows.filter(d=>!d.f.some(v=>v)).length; if(semFat)av.push(`${N(semFat)} matrículas do cadastro não aparecem em nenhuma fatura da pasta.`);
+    const mf=meses.filter(m=>!FAT.has(m)), ma=meses.filter(m=>!ARR.has(m)), r=m=>mesLbl(`${MABR[+m.slice(5)-1]}/${m.slice(2,4)}`);
+    if(mf.length)av.push('Meses sem arquivo de faturamento: '+mf.map(r).join(', ')+'.');
+    if(ma.length)av.push('Meses sem arquivo de arrecadação: '+ma.map(r).join(', ')+'.');
+    const mVig=[...ARR.keys()].sort().pop(), DIA=new Map();
+    if(mVig)for(const [k,L] of pick){const [t,m]=k.split('|');if(t!=='arr'||m!==mVig)continue;for(const [mat,o] of L.ag.dia){const dst=DIA.get(mat)||{};DIA.set(mat,dst);for(const [dk,[v,rc]] of Object.entries(o)){const x=dst[dk]||(dst[dk]=[0,0]);x[0]+=v;x[1]+=rc;}}}
+    rows.forEach(d=>{const o=DIA.get(+d.m);if(o)d.pd=Object.fromEntries(Object.entries(o).map(([k,[v,rc]])=>[k,[Math.round(v*100)/100,Math.round(rc*100)/100]]));});
+    const md=lidos.filter(L=>L.cls.tipo==='arr').map(L=>L.ag.maxd).filter(Boolean).sort().pop();
+    const ate=md?`${md.slice(6,8)}/${md.slice(4,6)}/${md.slice(0,4)}`:'';
+    return {ate,base:{diaMes:mVig||'',diaRec:temRec,months:meses.map(m=>`${MABR[+m.slice(5)-1]}/${m.slice(2,4)}`),rows},log,av,pasta,cadNome,salNome,bytes:TOT};
+  }
+  return {ler,fmtGB};
+})();
+
+/* ---------- botão Abrir pasta ---------- */
+let PASTA_RES=null;
+function pastaResumo(){
+  if(!PASTA_RES)return;
+  const {log,av}=PASTA_RES, ok=log.filter(x=>x.st==='ok'), out=log.filter(x=>x.st!=='ok');
+  const li=x=>`<li><b>${esc(x.arq)}</b>${x.zip?` <span class="mut">(dentro de ${esc(x.zip)})</span>`:''}${x.tipo?` · ${esc(x.tipo)}`:''}${x.mes?` · ${esc(x.mes)}`:''}${x.obs?` · <span class="mut">${esc(x.obs)}</span>`:''}</li>`;
+  return `<details class="pasta-det"><summary>${N(ok.length)} arquivos usados${out.length?` · ${N(out.length)} ignorados`:''}${av.length?` · ${N(av.length)} avisos`:''} (ver detalhes)</summary>
+    ${av.length?`<ul class="pasta-av">${av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}
+    <ul>${ok.map(li).join('')}</ul>${out.length?`<p class="mut" style="margin:6px 0 2px">Ignorados ou com erro:</p><ul>${out.map(li).join('')}</ul>`:''}</details>`;
+}
+async function abrirPasta(files){
+  if(!files||!files.length)return;
+  const msg=$('srcMsg'); msg.hidden=false; msg.className='msg';
+  const t0=performance.now(); let last=0;
+  msg.innerHTML='<b>Lendo a pasta…</b> <span id="pProg"></span><div class="pbar"><i id="pBar"></i></div>';
+  $('btnPasta').disabled=true; $('btnArquivo').disabled=true;
+  try{
+    const res=await PASTA.ler(files,(fr,nome,a,b)=>{const now=performance.now();if(now-last<120)return;last=now;
+      $('pBar').style.width=(Math.min(1,fr)*100).toFixed(1)+'%';$('pProg').textContent=`${nome} · ${PASTA.fmtGB(a)} de ${PASTA.fmtGB(b)} · ${Math.round(fr*100)}%`;});
+    PASTA_RES=res;
+    carregar(res.base,{file:'Pasta: '+res.pasta,origem:'pasta do computador (só neste navegador)',quando:dtBR(new Date()),published:false,ate:res.ate});
+    msg.innerHTML=`<b>Pasta ${esc(res.pasta)}</b>: ${N(res.base.rows.length)} matrículas, ${MES[0]} a ${MES[MES.length-1]}, lidas em ${Math.round((performance.now()-t0)/1000)} s.${pastaResumo()}`;
+  }catch(err){msg.className='msg err';msg.textContent='Não foi possível ler a pasta: '+(err.message||err);}
+  finally{$('btnPasta').disabled=false;$('btnArquivo').disabled=false;}
+}
+$('btnPasta').onclick=()=>$('inPasta').click();
+$('inPasta').onchange=e=>{const fs=[...e.target.files];e.target.value='';abrirPasta(fs);};
+$('btnArqs').onclick=()=>$('inArqs').click();
+$('inArqs').onchange=e=>{const fs=[...e.target.files];e.target.value='';abrirPasta(fs);};
+
+$('btnSalvarHtml').onclick=async e=>{
+  if(!SRC_HTML||!LAST_BASE){toast('Não foi possível montar o HTML nesta visualização.');return;}
+  const m0=SRC_HTML.indexOf('/*M0*/'),m1=SRC_HTML.indexOf('/*M1*/');
+  if(m0<0||m1<0||SRC_HTML.indexOf('/*B0*/')<0){toast('Não foi possível montar o HTML nesta visualização.');return;}
+  const hoje=dtBR(new Date()), meta={file:LAST_META.file||'',origem:LAST_META.published?LAST_META.origem:'salvo da pasta em '+hoje,quando:LAST_META.quando||hoje,...(LAST_META.ate?{ate:LAST_META.ate}:{})};
+  const js=v=>JSON.stringify(v).replace(/</g,'\\u003c');
+  let h=SRC_HTML.slice(0,m0)+'/*M0*/'+js(meta)+SRC_HTML.slice(m1);
+  const j0=h.indexOf('/*B0*/'),j1=h.indexOf('/*B1*/'); h=h.slice(0,j0)+'/*B0*/'+js(LAST_BASE)+h.slice(j1);
+  const d=String(LAST_META.ate||LAST_META.quando||hoje).slice(0,10).split('/'), fn=`Painel_Publico_Municipal_${d[2]||''}-${d[1]||''}-${d[0]||''}.html`;
+  if(!DL){toast('Download indisponível nesta visualização.');return;}
+  const b=e.currentTarget;b.disabled=true;
+  try{const r=await DL.save({filename:fn,data:new Blob([h],{type:'text/html'})});if(r&&r.status==='saved')toast(`Arquivo ${fn} salvo com os dados carregados.`);}catch(_){}finally{b.disabled=false;}
+};
+carregar(BASE,{...META_BASE,published:true});
+</script></body></html>
