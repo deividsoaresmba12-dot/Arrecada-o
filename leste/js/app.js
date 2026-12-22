@@ -402,8 +402,8 @@ async function regAuto(){
     try{if(dbOk)await db.collection('acion').doc(String(r.m)).set(doc);ACION[r.m]=doc;ok++}catch(err){if(err&&err.code==='invalid_argument'){canWrite=false;break}}}
   if(!dbOk)lsSet();b.disabled=false;toast(`${ok} matrículas registradas como Regularizado`);render();
 }
-/* acionadas (Acionado ou Em negociação, com data) que não tiveram retorno nem pagamento depois do acionamento */
-const semNada=L=>L.filter(r=>{const x=ACION[r.m];if(!x||!x.da||!['Acionado','Em negociação'].includes(x.st))return false;return !efet(r,x).ret}).sort((a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s);
+/* acionadas (Acionado ou Em negociação, com data) sem retorno, sem pagamento depois do acionamento e sem arrecadação no mês vigente */
+const semNada=L=>L.filter(r=>{const x=ACION[r.m];if(!x||!x.da||!['Acionado','Em negociação'].includes(x.st))return false;return !efet(r,x).ret&&!((r.a[nMes()-1]||0)>0.01)}).sort((a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s);
 const pendentes=L=>L.filter(r=>sev(r)>=2&&stOf(r)==='Pendente'&&!(ACION[r.m]&&ACION[r.m].da)).sort((a,b)=>sev(b)-sev(a)||sv(b)-sv(a)||b.s-a.s);
 function consItems(L){
   if(fCons==='pend')return pendentes(L).map(r=>({r,g:{st:'Pendente',pend:true}}));
@@ -426,7 +426,7 @@ function renderCons(){
    <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
    <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
    <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
-   <button type="button" class="cs csb" id="csSemPag" title="Clique para ver as matrículas"><span>Acionadas sem retorno e sem pagamento</span><b style="color:var(--a4)">${semNada(L).length}</b><small>${brk(sum(semNada(L),r=>r.s))}</small></button>
+   <button type="button" class="cs csb" id="csSemPag" title="Acionadas sem retorno, sem pagamento depois do acionamento e sem arrecadação no mês vigente. Clique para ver as matrículas"><span>Acionadas sem retorno e sem pagamento</span><b style="color:var(--a4)">${semNada(L).length}</b><small>${brk(sum(semNada(L),r=>r.s))}</small></button>
    <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>`;
   $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
   const I=consItems(L);

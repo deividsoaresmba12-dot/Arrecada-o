@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.1 — 22/12/2026
+
+- Leste: a etiqueta **Acionadas sem retorno e sem pagamento** não mostra mais matrículas que tiveram arrecadação no mês vigente (o pagamento podia ter caído antes da data do acionamento).
+
 ## 2.15.0 — 22/12/2026
 
 - Leste (Acionamento GC 10K): **abre sozinho e grava tudo**. A última leitura da planilha fica gravada neste navegador; nas próximas visitas o painel abre na hora com ela, confere se há arquivos novos na pasta e só relê quando algo mudou. A leitura e os **registros de acionamento** também são gravados na própria pasta, no arquivo `painel_leste_gc10k_dados.json` (quem abrir a mesma pasta em outro navegador ou computador vê os mesmos dados e acionamentos; vale a versão gravada por último). Botões **🔄 Atualizar da pasta** (quando o navegador pedir permissão de novo) e **Esquecer pasta**.
