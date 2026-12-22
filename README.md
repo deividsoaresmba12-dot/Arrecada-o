@@ -7,11 +7,11 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 | `/` | Introdução: escolha da superintendência |
 | `/leste/` | **Leste** — acionamento da cobrança GC 10K (Garantia de Receita) da Superintendência Leste |
 | `/top100/` | **Interior** — Top GC Interior v2.0 |
-| `/municipal/` | **Público Municipal** — faturamento, arrecadação e débito das prefeituras por cidade e por agrupamento (FATURAO) |
+| `/municipal/` | **Leste - Público Municipal** — faturamento, arrecadação e débito das prefeituras por cidade e por agrupamento (FATURAO) |
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.13.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.13.1** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -39,7 +39,7 @@ Na página de introdução, clique em **Baixar painel com números (HTML)**, esc
 - No Leste, o arquivo leva também os **registros de acionamento** salvos no navegador em que ele foi gerado. Gere o arquivo no mesmo navegador em que você registra os acionamentos.
 - Precisa de internet para carregar gráficos e fontes.
 
-## Painel Público Municipal
+## Painel Leste - Público Municipal
 
 Abre vazio. Clique em **📂 Abrir pasta** e escolha a pasta com os arquivos (CSV, Excel ou ZIP com os meses passados; subpastas também são lidas):
 

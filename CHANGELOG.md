@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.1 — 22/12/2026
+
+- Painel `/municipal/` passa a se chamar **Leste - Público Municipal** (título, cabeçalho, botão da introdução e Excel).
+
 ## 2.13.0 — 22/12/2026
 
 - Novo painel **Público Municipal** em `/municipal/` e botão na introdução. Abre vazio e lê a pasta do computador (Base Cadastral, Faturas de ciclo, Acomp. de Arrecadação R1/R4 e Saldo de contas; CSV, Excel e ZIP), tudo no navegador.

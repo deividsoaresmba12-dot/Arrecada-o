@@ -3,7 +3,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon-32.png">
 <link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Público Municipal · Faturamento e Arrecadação</title>
+<title>Leste - Público Municipal · Faturamento e Arrecadação</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
 <style>
@@ -420,6 +420,8 @@ dialog#dlgC::backdrop{background:rgba(5,5,13,.6)}
 #vazioBox{display:none}
 body.vazio #vazioBox{display:block}
 body.vazio .sheet>section:not(.bar-top):not(#vazioBox){display:none}
+.brand-txt .tt{flex:0 0 auto;width:auto;max-width:none}
+.brand-txt .reg{font-size:clamp(22px,2.5vw,34px);white-space:normal;text-wrap:balance}
 body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
 </style>
 </head>
@@ -431,7 +433,7 @@ body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
     <div class="brand-txt">
       <div class="tt"><h1>ACOMPANHAMENTO</h1>
       <div class="sub">Base municipal · Faturamento e arrecadação por cidade</div></div>
-      <div class="reg">PÚBLICO MUNICIPAL</div>
+      <div class="reg">LESTE - PÚBLICO MUNICIPAL</div>
     </div>
   </div>
   <div class="ref-wrap"><div class="ref"><small>Mês de referência</small><b id="refMes">—</b><small id="refNote"></small></div></div>
@@ -1189,7 +1191,7 @@ function exportar(rows,nome,btn){
   const ws=XLSX.utils.aoa_to_sheet(aoa);
   cols.forEach((c,j)=>{if(!c[2])return;for(let i=1;i<=rows.length;i++){const r=XLSX.utils.encode_cell({r:i,c:j});if(ws[r]&&typeof ws[r].v==='number')ws[r].z=c[2];}});
   ws['!cols']=cols.map(c=>({wch:c[3]})); ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:cols.length-1}})};
-  const info=[['Público Municipal – '+nome.replace(/_/g,' ')],[],['Matrículas',rows.length],['Período',periodo()],['Cidades',SEL.cid.size?[...SEL.cid].map(cidN).join(', '):'Todas'],['Situação',SEL.sit.size?[...SEL.sit].join(', '):'Todas'],['Faturamento',SEL.tf.size?[...SEL.tf].join(', '):'Todos'],['Critérios de prioridade',PRIOS.map(p=>p+': '+CRIT[p]).join(' | ')],['Fonte',`${META.file} · ${META.origem}`],['Gerado em',dtBR(new Date())]];
+  const info=[['Leste - Público Municipal – '+nome.replace(/_/g,' ')],[],['Matrículas',rows.length],['Período',periodo()],['Cidades',SEL.cid.size?[...SEL.cid].map(cidN).join(', '):'Todas'],['Situação',SEL.sit.size?[...SEL.sit].join(', '):'Todas'],['Faturamento',SEL.tf.size?[...SEL.tf].join(', '):'Todos'],['Critérios de prioridade',PRIOS.map(p=>p+': '+CRIT[p]).join(' | ')],['Fonte',`${META.file} · ${META.origem}`],['Gerado em',dtBR(new Date())]];
   const wi=XLSX.utils.aoa_to_sheet(info); wi['!cols']=[{wch:24},{wch:90}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Matrículas'); XLSX.utils.book_append_sheet(wb,wi,'Filtro');
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
