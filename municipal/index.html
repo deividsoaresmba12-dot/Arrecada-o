@@ -447,9 +447,11 @@ body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
   <div class="src">
     <div class="st" id="srcStatus"></div>
     <button class="btn" id="btnPasta" type="button" title="Escolha a pasta com as faturas, a arrecadação, o saldo e o cadastro (CSV, Excel ou ZIP)">📂 Abrir pasta</button>
+    <button class="btn" id="btnAtuPasta" type="button" hidden>🔄 Atualizar da pasta</button>
     <button class="btn ghost" id="btnSalvarHtml" type="button" title="Baixa este painel em HTML já com os dados que estão carregados agora (abre sem precisar ler a pasta de novo)">💾 Salvar HTML com estes dados</button>
     <button class="btn ghost" id="btnArqs" type="button" title="Escolha os arquivos (pode marcar vários)">Escolher arquivos</button>
     <button class="btn ghost" id="btnArquivo" type="button">Abrir planilha atualizada</button>
+    <button class="btn ghost" id="btnEsquecer" type="button" hidden title="Apaga a pasta e os dados gravados neste navegador">Esquecer pasta</button>
     <input type="file" id="inPasta" webkitdirectory="" directory="" multiple="" hidden="">
     <input type="file" id="inArqs" accept=".csv,.txt,.xlsx,.xlsm,.zip" multiple="" hidden="">
     <button class="btn ghost" id="btnBase" type="button" hidden="">Voltar à base publicada</button>
@@ -471,6 +473,7 @@ body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
 <section class="panel" id="vazioBox">
   <h2 style="margin:0 0 8px">Nenhuma pasta aberta</h2>
   <p style="margin:0 0 10px;max-width:820px">Este painel <b>abre vazio</b>: nenhum dado fica no GitHub. Clique em <b>📂 Abrir pasta</b> e escolha a pasta do seu computador com os arquivos do Público Municipal. Tudo é lido <b>só no seu navegador</b>, nada é enviado.</p>
+  <p style="margin:0 0 10px;max-width:820px">O painel <b>lembra a pasta</b>: nas próximas visitas ele abre sozinho com a última leitura e confere se há arquivos novos (no Chrome/Edge, ao pedir acesso, escolha <b>Permitir em todas as visitas</b>). O resultado também fica gravado na própria pasta, no arquivo <code>painel_municipal_dados.json</code>.</p>
   <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6">
     <li><b>Base Cadastral</b> (Excel com NUM_LIGACAO, CIDADE e FATURAO): define as matrículas.</li>
     <li><b>Fatura de ciclo</b> (CSV ou ZIP com os meses passados; grupo 76 é somado).</li>
@@ -1369,11 +1372,11 @@ const PASTA=(()=>{
   }
 
   /* ---- leitura da pasta ---- */
-  async function ler(files,onProg){
+  async function ler(files,onProg,nomePasta){
     const log=[], av=[];
     const fil=[...files].filter(f=>!/^~\$|^\./.test(base(f.name))&&/\.(csv|txt|xlsx|xlsm|xls|zip)$/i.test(f.name));
     if(!fil.length)throw new Error('A pasta não tem arquivos CSV, Excel ou ZIP.');
-    const pasta=(fil[0].webkitRelativePath||'').split('/')[0]||'arquivos selecionados';
+    const pasta=nomePasta||(fil[0].webkitRelativePath||'').split('/')[0]||'arquivos selecionados';
     // 1) cadastro: Excel/CSV pequenos com NUM_LIGACAO + CIDADE
     const cads=[], pend=[]; const memo=new Map();
     for(const f of fil){
@@ -1466,6 +1469,7 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
     // 5) monta a base no formato do painel
     const meses=[...new Set([...FAT.keys(),...ARR.keys()])].sort();
     if(!meses.length)throw new Error('Não encontrei arquivos de faturamento nem de arrecadação na pasta.');
+    if(!FAT.size)throw new Error('Não encontrei nenhum arquivo de Fatura de ciclo na pasta (CSV ou ZIP com a coluna Valor Parcela).');
     const ult=[...FAT.keys()].sort().pop();
     const rows=cadRows.map(d=>{const k=+d.m,s=SAL?SAL.get(k):null,inf=INF.get(k);
       if(inf){if(!d.n)d.n=inf.n;if(!d.c)d.c=semAcento(inf.c).toUpperCase();if(!d.st)d.st=inf.st||'';}
@@ -1498,7 +1502,7 @@ function pastaResumo(){
     ${av.length?`<ul class="pasta-av">${av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}
     <ul>${ok.map(li).join('')}</ul>${out.length?`<p class="mut" style="margin:6px 0 2px">Ignorados ou com erro:</p><ul>${out.map(li).join('')}</ul>`:''}</details>`;
 }
-async function abrirPasta(files){
+async function abrirPasta(files,nomePasta,depois){
   if(!files||!files.length)return;
   const msg=$('srcMsg'); msg.hidden=false; msg.className='msg';
   const t0=performance.now(); let last=0;
@@ -1506,15 +1510,70 @@ async function abrirPasta(files){
   $('btnPasta').disabled=true; $('btnArquivo').disabled=true;
   try{
     const res=await PASTA.ler(files,(fr,nome,a,b)=>{const now=performance.now();if(now-last<120)return;last=now;
-      $('pBar').style.width=(Math.min(1,fr)*100).toFixed(1)+'%';$('pProg').textContent=`${nome} · ${PASTA.fmtGB(a)} de ${PASTA.fmtGB(b)} · ${Math.round(fr*100)}%`;});
+      $('pBar').style.width=(Math.min(1,fr)*100).toFixed(1)+'%';$('pProg').textContent=`${nome} · ${PASTA.fmtGB(a)} de ${PASTA.fmtGB(b)} · ${Math.round(fr*100)}%`;},nomePasta);
     PASTA_RES=res;
     carregar(res.base,{file:'Pasta: '+res.pasta,origem:'pasta do computador (só neste navegador)',quando:dtBR(new Date()),published:false,ate:res.ate});
     msg.innerHTML=`<b>Pasta ${esc(res.pasta)}</b>: ${N(res.base.rows.length)} matrículas, ${MES[0]} a ${MES[MES.length-1]}, lidas em ${Math.round((performance.now()-t0)/1000)} s.${pastaResumo()}`;
+    if(depois)await depois(res);
   }catch(err){msg.className='msg err';msg.textContent='Não foi possível ler a pasta: '+(err.message||err);}
   finally{$('btnPasta').disabled=false;$('btnArquivo').disabled=false;}
 }
-$('btnPasta').onclick=()=>$('inPasta').click();
-$('inPasta').onchange=e=>{const fs=[...e.target.files];e.target.value='';abrirPasta(fs);};
+/* ---------- pasta gravada: lembra a pasta, abre sozinho e guarda o último resultado ---------- */
+const MEM=(()=>{
+  const DB='painel-municipal', ST='kv', CACHE='painel_municipal_dados.json';
+  const idb=()=>new Promise((ok,er)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(ST);q.onsuccess=()=>ok(q.result);q.onerror=()=>er(q.error);});
+  const get=async k=>{try{const d=await idb();return await new Promise(ok=>{const t=d.transaction(ST).objectStore(ST).get(k);t.onsuccess=()=>ok(t.result);t.onerror=()=>ok(undefined);});}catch(e){return undefined;}};
+  const put=async(k,v)=>{try{const d=await idb();await new Promise(ok=>{const t=d.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=ok;t.onerror=ok;});}catch(e){}};
+  const del=async k=>{try{const d=await idb();await new Promise(ok=>{const t=d.transaction(ST,'readwrite');t.objectStore(ST).delete(k);t.oncomplete=ok;t.onerror=ok;});}catch(e){}};
+  const temFS='showDirectoryPicker' in window;
+  async function listar(dir,pre=''){const out=[];for await(const [nome,h] of dir.entries()){if(h.kind==='directory'){if(!/^\./.test(nome))out.push(...await listar(h,pre+nome+'/'));}else if(/\.(csv|txt|xlsx|xlsm|xls|zip)$/i.test(nome)&&!/^~\$/.test(nome)){const f=await h.getFile();out.push(f);}}return out;}
+  const assinatura=fs=>fs.map(f=>`${f.name}|${f.size}|${f.lastModified}`).sort().join('\n');
+  async function permissao(h,pedir){const o={mode:'readwrite'};try{if((await h.queryPermission(o))==='granted')return true;if(pedir&&(await h.requestPermission(o))==='granted')return true;}catch(e){}
+    try{const r={mode:'read'};if((await h.queryPermission(r))==='granted')return true;if(pedir&&(await h.requestPermission(r))==='granted')return true;}catch(e){}return false;}
+  async function gravar(res,sig,h){
+    const reg={v:1,sig,salvoEm:new Date().toISOString(),pasta:res.pasta,ate:res.ate||'',base:res.base,log:res.log,av:res.av};
+    await put('ultimo',reg);
+    if(h){try{if((await h.queryPermission({mode:'readwrite'}))==='granted'){const fh=await h.getFileHandle(CACHE,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(reg));await w.close();reg.json=true;}}catch(e){}}
+    return reg;
+  }
+  async function lerJSON(h,sig){try{const fh=await h.getFileHandle(CACHE);const t=await (await fh.getFile()).text();const reg=JSON.parse(t);if(reg&&reg.v===1&&reg.base&&(!sig||reg.sig===sig))return reg;}catch(e){}return null;}
+  function mostrar(reg,origem){
+    PASTA_RES={log:reg.log||[],av:reg.av||[]};
+    carregar(reg.base,{file:'Pasta: '+reg.pasta,origem,quando:dtBR(new Date(reg.salvoEm)),published:false,ate:reg.ate});
+    const msg=$('srcMsg');msg.hidden=false;msg.className='msg';
+    msg.innerHTML=`<b>Pasta ${esc(reg.pasta)}</b>: ${N(reg.base.rows.length)} matrículas, ${MES[0]} a ${MES[MES.length-1]} · ${esc(origem)} em ${dtBR(new Date(reg.salvoEm))}.${pastaResumo()}`;
+  }
+  function botao(h){const b=$('btnAtuPasta');if(!b)return;b.hidden=!h;if(h)b.textContent=`🔄 Atualizar da pasta ${h.name}`;$('btnEsquecer').hidden=!h;}
+  async function atualizar(h,pedir,forcar){
+    if(!(await permissao(h,pedir))){botao(h);return false;}
+    const msg=$('srcMsg');msg.hidden=false;msg.className='msg';msg.innerHTML=`<b>Conferindo a pasta ${esc(h.name)}…</b>`;
+    let fs;try{fs=await listar(h);}catch(e){msg.className='msg err';msg.textContent='Não consegui abrir a pasta gravada ('+(e.message||e)+'). Clique em 📂 Abrir pasta para escolher de novo.';return false;}
+    const sig=assinatura(fs), ult=await get('ultimo');
+    if(!forcar&&ult&&ult.sig===sig){mostrar(ult,'nada mudou na pasta desde a última leitura');botao(h);return true;}
+    if(!forcar){const j=await lerJSON(h,sig);if(j){await put('ultimo',j);mostrar(j,'dados gravados na pasta (arquivo '+CACHE+')');botao(h);return true;}}
+    await abrirPasta(fs,h.name,async res=>{const reg=await gravar(res,sig,h);$('srcMsg').insertAdjacentHTML('beforeend',`<div class="mut" style="margin-top:4px">Gravado neste navegador${reg.json?` e na pasta (${CACHE})`:''}. Na próxima vez o painel abre sozinho.</div>`);});
+    botao(h);return true;
+  }
+  async function escolher(){
+    if(!temFS){$('inPasta').click();return;}
+    let h;try{h=await window.showDirectoryPicker({id:'painel-municipal',mode:'readwrite'});}catch(e){if(e&&e.name==='AbortError')return;$('inPasta').click();return;}
+    await put('pasta',h); await atualizar(h,true,true);
+  }
+  async function iniciar(){
+    const ult=await get('ultimo');
+    if(ult&&ult.base)mostrar(ult,'última leitura gravada');
+    if(!temFS)return;
+    const h=await get('pasta'); if(!h)return; botao(h);
+    if(await permissao(h,false))await atualizar(h,false,false);
+    else{const msg=$('srcMsg');msg.hidden=false;msg.insertAdjacentHTML('beforeend',`<div style="margin-top:4px">Para conferir se há arquivos novos, clique em <b>🔄 Atualizar da pasta ${esc(h.name)}</b> e permita o acesso (no Chrome/Edge escolha <b>Permitir em todas as visitas</b> para o painel abrir sozinho).</div>`);}
+  }
+  async function esquecer(){await del('pasta');await del('ultimo');botao(null);location.reload();}
+  return {iniciar,escolher,atualizar:async()=>{const h=await get('pasta');if(h)await atualizar(h,true,false);},esquecer,gravarSemPasta:async res=>{await gravar(res,'',null);}};
+})();
+$('btnPasta').onclick=()=>MEM.escolher();
+$('inPasta').onchange=e=>{const fs=[...e.target.files];e.target.value='';abrirPasta(fs,null,async res=>{await MEM.gravarSemPasta(res);});};
+$('btnAtuPasta').onclick=()=>MEM.atualizar();
+$('btnEsquecer').onclick=()=>{if(confirm('Esquecer a pasta e os dados gravados neste navegador?'))MEM.esquecer();};
 $('btnArqs').onclick=()=>$('inArqs').click();
 $('inArqs').onchange=e=>{const fs=[...e.target.files];e.target.value='';abrirPasta(fs);};
 
@@ -1532,4 +1591,5 @@ $('btnSalvarHtml').onclick=async e=>{
   try{const r=await DL.save({filename:fn,data:new Blob([h],{type:'text/html'})});if(r&&r.status==='saved')toast(`Arquivo ${fn} salvo com os dados carregados.`);}catch(_){}finally{b.disabled=false;}
 };
 carregar(BASE,{...META_BASE,published:true});
+if(!BASE.rows.length)MEM.iniciar();
 </script></body></html>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.14.0 — 22/12/2026
+
+- Leste - Público Municipal **lembra a pasta**: no Chrome/Edge o botão 📂 Abrir pasta grava a pasta escolhida; nas próximas visitas o painel abre sozinho com a última leitura (guardada no navegador) e confere se há arquivos novos — só relê a pasta quando algo mudou.
+- O resultado da leitura também é gravado **na própria pasta**, no arquivo `painel_municipal_dados.json` (abre na hora em outro navegador/computador que use a mesma pasta, se os arquivos forem os mesmos).
+- Botões **🔄 Atualizar da pasta** (quando o navegador pedir permissão de novo) e **Esquecer pasta**.
+
 ## 2.13.2 — 22/12/2026
 
 - Leste - Público Municipal: link **‹ Voltar à introdução** no topo, como nos outros painéis.

@@ -26,3 +26,7 @@ desktop.ini
 .vscode/
 .idea/
 node_modules/
+
+# cache local do painel Público Municipal (dados de clientes)
+painel_municipal_dados.json
+Painel_Publico_Municipal_*.html
