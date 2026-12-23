@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.15.2 — 23/12/2026
+
+- Leste: pagamento na base **no mesmo mês do acionamento** (mesmo antes da data do acionamento) passa a contar como retorno ("Pagamento identificado").
+- Leste: na **Meta recuperável**, o valor pago no mês por matrículas acionadas que saíram da Cobrança direta/Análise interna entra no recuperado; o valor da meta não muda.
+
+- Leste: todas as etiquetas do **Consolidado de acionamentos** ficaram clicáveis (Acionadas, Pendentes, Com retorno, Pagamento identificado, Aguardando retorno, Sem retorno +5 dias), abrindo a lista das matrículas com data, dias, canal, o que foi feito, status e retorno.
+
 ## 2.15.1 — 22/12/2026
 
 - Leste: a etiqueta **Acionadas sem retorno e sem pagamento** não mostra mais matrículas que tiveram arrecadação no mês vigente (o pagamento podia ter caído antes da data do acionamento).

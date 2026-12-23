@@ -71,15 +71,18 @@ const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
    (vencido atual + o que já arrecadaram no mês, para a meta não encolher quando pagam) */
 const AC_META=['Cobrança direta','Análise interna'];
 const ultPag=()=>{let m='';ROWS.forEach(r=>{if(r.pg&&r.pg>m)m=r.pg});return m};
+/* acionadas que pagaram no mês e saíram da Cobrança direta/Análise interna: o valor pago entra no recuperado, sem mudar a meta */
+const metaExtra=L=>L.filter(r=>!AC_META.includes(r.ac)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
 function metaRec(L){
   const R=L.filter(r=>AC_META.includes(r.ac));if(!R.length)return '';
-  const rec=sum(R,aM),meta=sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
+  const X=metaExtra(L),recX=sum(X,aM);
+  const rec=sum(R,aM)+recX,meta=sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
   const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
   const ate=mSel<0&&up&&up.slice(0,7)===META.ref?'até '+up.slice(8,10)+'/'+up.slice(5,7):'';
   return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
    <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
    <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
-   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna · ${pagos} já pagaram no mês · <b>falta ${brk(falta)}</b></div></div>`;
+   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
 }
 function renderKpis(L){
   const mi=mIx();
@@ -334,12 +337,20 @@ function drawProjList(R){
    R.map(r=>{const st=stOf(r),f=Math.max(0,m3(r)-aM(r)),p=pag3(r);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td class="n" style="${p===0?'color:var(--a4);font-weight:600':''}">${p} de ${ms.length}</td>${ms.map(i=>`<td class="n" style="color:var(--muted)">${brl(r.a[i]||0)}</td>`).join('')}<td class="n" style="color:var(--marinho);font-weight:600">${brl(m3(r))}</td><td class="n">${brl(aM(r))}</td><td class="n" style="${f>0?'color:var(--laranja-texto);font-weight:600':''}">${brl(f)}</td><td class="n">${brl(r.s)}</td><td>${st?`<span class="ac s-${st.split(' ')[0]}">${st}</span>`:'<span class="ac s-na">—</span>'}</td></tr>`}).join('')+
    `</tbody><tfoot><tr class="tfoot"><td colspan="5">Total (${R.length})</td>${ms.map(i=>`<td class="n">${brl(sum(R,r=>r.a[i]||0))}</td>`).join('')}<td class="n">${brl(pj)}</td><td class="n">${brl(ja)}</td><td class="n">${brl(falta)}</td><td class="n">${brl(sum(R,r=>r.s))}</td><td></td></tr></tfoot>`;
 }
+function abrirCs(k){
+  const L=filtered();
+  if(k==='pend'){const P=pendentes(L);if(!P.length){toast('Nenhuma matrícula pendente.');return}
+    openList({t:'Pendentes',sub:'Matrículas a acionar (Cobrança direta, Análise interna e Oportunidade de incremento) ainda sem acionamento · da ação mais grave para a mais leve',f:r=>P.includes(r),o:(a,b)=>P.indexOf(a)-P.indexOf(b),lvl:'#c2410c',chips:true});return}
+  const S=consSets(L),X=S[k];if(!X||!X.length){toast('Nenhuma matrícula nesta caixa.');return}
+  const ms=new Set(X.map(x=>x.m));
+  openList({t:CS_DEF[k].t,sub:CS_DEF[k].sub+' · acionadas há mais tempo primeiro',f:r=>ms.has(r.m),o:(a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s,lvl:k==='com'||k==='auto'?'#1f8a70':'#B42318',semPag:true});
+}
 function drawSemPag(R){
   $('lStats').innerHTML=`<div class="ds"><div class="l">Matrículas</div><div class="v">${R.length}</div></div><div class="ds"><div class="l">Saldo de conta</div><div class="v">${brl(sum(R,r=>r.s))}</div></div><div class="ds"><div class="l">Saldo vencido</div><div class="v">${brl(sum(R,sv))}</div></div><div class="ds"><div class="l">Acionadas há mais de 5 dias</div><div class="v" style="color:var(--a4)">${R.filter(r=>diasDe(ACION[r.m].da)>5).length}</div></div>`;
   if(!R.length){$('lTab').innerHTML='<tbody><tr><td class="empty">Nenhuma matrícula.</td></tr></tbody>';return}
-  $('lTab').innerHTML=`<thead><tr><th>Data acion.</th><th class="n">Dias</th><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Ação</th><th>Canal · acionado</th><th>O que foi feito</th><th>Último pagto na base</th><th class="n">Saldo vencido</th><th class="n">Saldo</th></tr></thead><tbody>`+
-   R.map(r=>{const x=ACION[r.m],dd=diasDe(x.da);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(x.da)}</td><td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${esc([x.canal,x.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(x.obs)}">${esc(x.obs||'—')}</td><td>${r.pg?dbr(r.pg)+(r.pgv?' · '+brl(r.pgv):''):'—'}</td><td class="n">${brl(sv(r))}</td><td class="n">${brl(r.s)}</td></tr>`}).join('')+
-   `</tbody><tfoot><tr class="tfoot"><td colspan="9">Total (${R.length})</td><td class="n">${brl(sum(R,sv))}</td><td class="n">${brl(sum(R,r=>r.s))}</td></tr></tfoot>`;
+  $('lTab').innerHTML=`<thead><tr><th>Data acion.</th><th class="n">Dias</th><th>Matrícula</th><th>Cliente</th><th>Responsável</th><th>Ação</th><th>Canal · acionado</th><th>O que foi feito</th><th>Status</th><th>Retorno</th><th>Último pagto na base</th><th class="n">Saldo vencido</th><th class="n">Saldo</th></tr></thead><tbody>`+
+   R.map(r=>{const x=ACION[r.m],dd=diasDe(x.da);return `<tr class="rk" tabindex="0" data-m="${r.m}"><td>${dbr(x.da)}</td><td class="n" style="${dd>5?'color:var(--a4);font-weight:700':''}">${dd}</td><td>${r.m}</td><td class="name" title="${esc(r.n)}">${esc(r.n)}</td><td>${esc(r.resp)}</td><td><span class="pill p${sev(r)}">${esc(r.ac)}</span></td><td>${esc([x.canal,x.qm].filter(Boolean).join(' · ')||'—')}</td><td class="ob" title="${esc(x.obs)}">${esc(x.obs||'—')}</td><td>${x.st?`<span class="ac s-${x.st.split(' ')[0]}">${esc(x.st)}</span>`:'—'}</td>${(()=>{const e=efet(r,x);return `<td class="ob" title="${esc(e.ret||'')}" style="${e.auto?'color:#1f8a70;font-weight:600':''}">${e.ret?esc(e.ret):'<span style="color:var(--laranja-texto);font-weight:600">Aguardando</span>'}</td>`})()}<td>${r.pg?dbr(r.pg)+(r.pgv?' · '+brl(r.pgv):''):'—'}</td><td class="n">${brl(sv(r))}</td><td class="n">${brl(r.s)}</td></tr>`}).join('')+
+   `</tbody><tfoot><tr class="tfoot"><td colspan="11">Total (${R.length})</td><td class="n">${brl(sum(R,sv))}</td><td class="n">${brl(sum(R,r=>r.s))}</td></tr></tfoot>`;
 }
 function drawList(){
   if(LST&&LST.k&&LST.k.proj){drawProjList(listRows());return}
@@ -388,8 +399,9 @@ let vCons='atual',fCons='';
 const diasDe=d=>d?Math.max(0,Math.floor((Date.parse(hoje())-Date.parse(d))/864e5)):null;
 /* pagamento identificado na base depois da data do acionamento: vira retorno automático */
 function efet(r,g){
-  if(!r||!g||g.ret||!g.da||!r.pg||r.pg<g.da)return g;
-  return {...g,ret:`Pagamento identificado na base em ${dbr(r.pg)}${r.pgv?' ('+brl(r.pgv)+')':''}`,dr:r.pg,auto:true};
+  /* pagamento depois do acionamento, ou no mesmo mês do acionamento, conta como retorno */
+  if(!r||!g||g.ret||!g.da||!r.pg||r.pg<g.da.slice(0,7)+'-01')return g;
+  return {...g,ret:`Pagamento identificado na base em ${dbr(r.pg)}${r.pgv?' ('+brl(r.pgv)+')':''}${r.pg<g.da?' · antes do acionamento, no mesmo mês':''}`,dr:r.pg,auto:true};
 }
 async function regAuto(){
   const L=filtered(),byM=Object.fromEntries(L.map(r=>[r.m,r]));
@@ -413,6 +425,19 @@ function consItems(L){
     regs.forEach(g=>{if(!(g.da||g.obs||g.ret||(g.st&&g.st!=='Pendente')))return;out.push({r,g:vCons==='atual'?efet(r,g):g})})});
   return out.filter(({g})=>!fCons||(fCons==='sem'?!g.ret:!!g.ret)).sort((a,b)=>(b.g.da||'').localeCompare(a.g.da||'')||(b.g.at||0)-(a.g.at||0));
 }
+function consSets(L){
+  const byM=Object.fromEntries(L.map(r=>[r.m,r]));
+  const all=Object.values(ACION).filter(x=>byM[x.m]&&(x.da||x.obs||x.ret||(x.st&&x.st!=='Pendente'))).map(x=>efet(byM[x.m],x));
+  const sem=all.filter(x=>!x.ret);
+  return {byM,all,auto:all.filter(x=>x.auto),com:all.filter(x=>x.ret),sem,velho:sem.filter(x=>diasDe(x.da)>5)};
+}
+const CS_DEF={
+  all:{t:'Acionadas',sub:'Todas as matrículas com acionamento registrado'},
+  com:{t:'Com retorno',sub:'Acionadas que já têm retorno registrado (ou pagamento identificado na base)'},
+  auto:{t:'Pagamento identificado',sub:'Acionadas com pagamento na base depois da data do acionamento'},
+  sem:{t:'Aguardando retorno',sub:'Acionadas ainda sem retorno registrado'},
+  velho:{t:'Sem retorno +5 dias',sub:'Acionadas há mais de 5 dias e ainda sem retorno'}
+};
 function renderCons(){
   if(!$('tCons'))return;
   const L=filtered(),all=Object.values(ACION).filter(x=>L.some(r=>r.m==x.m)&&(x.da||x.obs||x.ret||(x.st&&x.st!=='Pendente')));
@@ -421,13 +446,11 @@ function renderCons(){
   const com=all.filter(x=>x.ret),sem=all.filter(x=>!x.ret),velho=sem.filter(x=>diasDe(x.da)>5),prev=all.filter(x=>x.prev&&x.st!=='Regularizado');
   const sal=xs=>sum(xs.map(x=>L.find(r=>r.m==x.m)).filter(Boolean),r=>r.s);
   const pend=pendentes(L);
-  $('consStats').innerHTML=`<div class="cs"><span>Acionadas</span><b>${all.length}</b></div>
-   <div class="cs"><span>Pendentes</span><b style="color:var(--laranja-texto)">${pend.length}</b></div>
-   <div class="cs"><span>Com retorno</span><b style="color:#1f8a70">${com.length}</b></div>
-   <div class="cs"><span>Pagamento identificado</span><b style="color:#1f8a70">${auto.length}</b><small>${brk(sum(auto,x=>byM[x.m].pgv))}</small></div>
-   <div class="cs"><span>Aguardando retorno</span><b style="color:var(--laranja-texto)">${sem.length}</b></div>
-   <button type="button" class="cs csb" id="csSemPag" title="Acionadas sem retorno, sem pagamento depois do acionamento e sem arrecadação no mês vigente. Clique para ver as matrículas"><span>Acionadas sem retorno e sem pagamento</span><b style="color:var(--a4)">${semNada(L).length}</b><small>${brk(sum(semNada(L),r=>r.s))}</small></button>
-   <div class="cs"><span>Sem retorno +5 dias</span><b style="color:var(--a4)">${velho.length}</b></div>`;
+  const B=(k,lbl,v,cor,extra='')=>`<button type="button" class="cs csb" data-cs="${k}" title="Clique para ver as matrículas"><span>${lbl}</span><b${cor?` style="color:${cor}"`:''}>${v}</b>${extra}</button>`;
+  $('consStats').innerHTML=B('all','Acionadas',all.length,'')+B('pend','Pendentes',pend.length,'var(--laranja-texto)')+B('com','Com retorno',com.length,'#1f8a70')
+   +B('auto','Pagamento identificado',auto.length,'#1f8a70',`<small>${brk(sum(auto,x=>byM[x.m].pgv))}</small>`)+B('sem','Aguardando retorno',sem.length,'var(--laranja-texto)')
+   +`<button type="button" class="cs csb" id="csSemPag" title="Acionadas sem retorno, sem pagamento depois do acionamento e sem arrecadação no mês vigente. Clique para ver as matrículas"><span>Acionadas sem retorno e sem pagamento</span><b style="color:var(--a4)">${semNada(L).length}</b><small>${brk(sum(semNada(L),r=>r.s))}</small></button>`
+   +B('velho','Sem retorno +5 dias',velho.length,'var(--a4)');
   $('btnAuto').hidden=!auto.length||!canWrite;$('btnAuto').textContent=`✓ Registrar pagamentos identificados (${auto.length})`;
   const I=consItems(L);
   $('lblCons').textContent=fCons==='pend'?`${I.length} matrículas a acionar ainda sem acionamento · da ação mais grave para a mais leve`:`${I.length} ${vCons==='atual'?'matrículas':'registros'} · ordenado pela data do acionamento`;
@@ -799,12 +822,12 @@ $('resps').onclick=e=>{const sb=e.target.closest('.stb');if(sb){const rp=sb.data
   const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}xls(R,k+' - pendentes - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
 $('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
 $('kpis').addEventListener('keydown',e=>{if(e.target.id==='metaRec'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
-$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês',f:r=>AC_META.includes(r.ac),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
+$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();const XS=new Set(metaExtra(filtered()).map(r=>r.m));openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês'+(XS.size?' · mais '+XS.size+' acionadas que pagaram no mês e saíram da cobrança (só o valor pago)':''),f:r=>AC_META.includes(r.ac)||XS.has(r.m),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
   const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
 $('btnConsXls').onclick=xlsCons;
-$('consStats').onclick=e=>{if(!e.target.closest('#csSemPag'))return;const R=semNada(filtered());if(!R.length){toast('Nenhuma acionada sem retorno e sem pagamento.');return}
+$('consStats').onclick=e=>{const cb=e.target.closest('[data-cs]');if(cb){abrirCs(cb.dataset.cs);return}if(!e.target.closest('#csSemPag'))return;const R=semNada(filtered());if(!R.length){toast('Nenhuma acionada sem retorno e sem pagamento.');return}
   openList({t:'Acionadas sem retorno e sem pagamento',sub:'Acionamento registrado, nenhum retorno e nenhum pagamento na base depois da data do acionamento · acionadas há mais tempo primeiro',f:r=>R.includes(r),o:(a,b)=>(ACION[a.m].da||'').localeCompare(ACION[b.m].da||'')||b.s-a.s,lvl:'#B42318',semPag:true})};
 function abrirProj(mc){const vi=mIx();openList({t:'Projeção de '+MESES_L[vi]+' · '+(mc||'todos os macro clusters'),sub:'Média arrecadada nos 3 meses anteriores x arrecadado no mês · maior projeção primeiro',f:r=>!mc||r.mc===mc,o:(a,b)=>m3(b)-m3(a),lvl:'#123A7A',proj:true})}
 $('tProj').onclick=e=>{const tr=e.target.closest('tr[data-mc],tfoot tr');if(!tr)return;abrirProj(tr.dataset.mc||'')};
