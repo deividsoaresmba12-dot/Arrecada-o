@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.4 — 23/12/2026
+
+- Leste: botão **Importar acionamentos (JSON)**, que junta ao painel os acionamentos de um arquivo `painel_leste_gc10k_dados.json` escolhido na hora (sem depender da pasta conectada). Ao abrir a pasta pelo modo alternativo (seleção de pasta sem conexão), o JSON que estiver nela também é lido.
+
 ## 2.15.3 — 23/12/2026
 
 - Leste: o arquivo `painel_leste_gc10k_dados.json` da pasta passa a ser **juntado** com os acionamentos do navegador, matrícula por matrícula (vale o registro mais recente). Antes valia o lado gravado por último inteiro, e um arquivo copiado para a pasta podia ser ignorado e sobrescrito pelos dados do navegador. Mostra aviso com quantos acionamentos vieram do arquivo.

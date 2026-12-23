@@ -772,7 +772,16 @@ async function autoPasta(){
   if(!ult)$('srcStatus').innerHTML='<span class="dot warn"></span>Última pasta: <b>'+esc(h.name)+'</b> · clique em <b>Atualizar da pasta</b> para o navegador liberar a leitura.';
   else toast('Mostrando a última leitura gravada. Para conferir arquivos novos, clique em Atualizar da pasta.');
 }
-$('inDir').onchange=e=>{const fl=e.target.files;if(!fl.length)return;const raiz=(fl[0].webkitRelativePath||'').split('/')[0]||'pasta';abrir(deArquivos(fl),{rotulo:'Pasta '+raiz,nome:raiz});e.target.value=''};
+async function jsonDeArquivo(f){try{const reg=JSON.parse(await f.text());return reg&&reg.acion&&typeof reg.acion==='object'?reg:null}catch(e){return null}}
+$('inDir').onchange=async e=>{const fl=[...e.target.files];if(!fl.length)return;const raiz=(fl[0].webkitRelativePath||'').split('/')[0]||'pasta';
+  const jf=fl.find(f=>f.name===ARQ_JSON);await abrir(deArquivos(e.target.files),{rotulo:'Pasta '+raiz,nome:raiz});e.target.value='';
+  if(jf){const reg=await jsonDeArquivo(jf);if(reg&&sincAcion(reg)==='local')toast('Acionamentos do arquivo '+ARQ_JSON+' já estavam no painel.')}};
+$('btnImpJson').onclick=()=>$('inJson').click();
+$('inJson').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const reg=await jsonDeArquivo(f);if(!reg){toast('Esse arquivo não tem acionamentos do painel Leste.');return}
+  if(!ROWS.length&&reg.rows&&reg.rows.length){ROWS=reg.rows;PUB=reg.rows;META={...reg.meta,origem:'Arquivo '+f.name};$('sheet').classList.remove('vazio');afterLoad()}
+  if(sincAcion(reg)==='local')toast('Os '+Object.keys(reg.acion).length+' acionamentos do arquivo já estavam no painel.');
+  status()};
 $('btnArquivo').onclick=()=>$('inFile').click();
 $('inFile').onchange=e=>{const fl=e.target.files;if(!fl.length)return;abrir(deArquivos(fl),{rotulo:'Arquivo',nome:fl[0].name});e.target.value=''};
 
