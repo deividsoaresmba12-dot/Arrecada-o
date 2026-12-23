@@ -726,12 +726,15 @@ async function gravarJSON(){
   const reg={v:1,app:'leste-gc10k',sig:(ult&&ult.sig)||SIG,salvoEm:(ult&&ult.salvoEm)||new Date().toISOString(),pasta:PASTA.name,rows:ROWS,meta:(ult&&ult.meta)||META,acion:ACION,acionAt:acionAt()};
   try{const fh=await PASTA.getFileHandle(ARQ_JSON,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(reg));await w.close();return true}catch(e){return false}
 }
-/* acionamentos: vale a versão gravada por último (navegador ou arquivo da pasta) */
+/* acionamentos: junta navegador + arquivo da pasta, matrícula por matrícula; vale o registro mais recente (campo at) */
 function sincAcion(fileReg){
-  const fAt=fileReg&&fileReg.acionAt||0,lAt=acionAt();
-  if(fileReg&&fileReg.acion&&fAt>lAt){ACION=fileReg.acion;try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}setAcionAt(fAt);if(ROWS.length)render();return 'arquivo'}
-  if(lAt>fAt)agendarJSON();
-  return 'local';
+  const F=(fileReg&&fileReg.acion)||{},L=ACION||{};
+  const M={...L};let doArq=0,doLocal=0;
+  for(const [m,d] of Object.entries(F)){const l=L[m];if(!l||(d.at||0)>(l.at||0)){M[m]=d;doArq++}}
+  for(const [m,l] of Object.entries(L)){const d=F[m];if(!d||(l.at||0)>(d.at||0))doLocal++}
+  if(doArq){ACION=M;try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}setAcionAt(Math.max(acionAt(),fileReg.acionAt||0));if(ROWS.length)render();toast(doArq+' acionamento(s) trazido(s) do arquivo '+ARQ_JSON+'.')}
+  if(doLocal||!fileReg)agendarJSON();
+  return doArq?'arquivo':'local';
 }
 async function lerPastaH(h,pedir,forcar){
   if(!(await permissao(h,pedir))){botoesPasta(true);return false}

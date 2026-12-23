@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.15.2** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.15.3** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -109,7 +109,7 @@ Minha pasta/
 
 Um acionamento registrado por engano é apagado com **Desfazer acionamento** (no detalhe da matrícula ou na lista de Acionado da caixa); a matrícula volta para Pendente.
 
-Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`) e, com a pasta conectada no Chrome/Edge, também no arquivo **`painel_leste_gc10k_dados.json`** dentro da pasta, junto com a última leitura da planilha. Quem abrir a mesma pasta (por exemplo, a pasta do SharePoint sincronizada) vê os mesmos dados e acionamentos; vale a versão gravada por último. Nada vai para o repositório. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
+Os registros (status, datas, retorno, previsão) ficam **salvos neste navegador** (`localStorage`, chave `acionGC10k`) e, com a pasta conectada no Chrome/Edge, também no arquivo **`painel_leste_gc10k_dados.json`** dentro da pasta, junto com a última leitura da planilha. Quem abrir a mesma pasta (por exemplo, a pasta do SharePoint sincronizada) vê os mesmos dados e acionamentos; os acionamentos do arquivo e do navegador são juntados, matrícula por matrícula, valendo o registro mais recente. Nada vai para o repositório. Para levar o histórico, use o botão **Excel** do Consolidado. O retorno dos responsáveis entra pelo botão **Importar retorno (Excel)**, usando o mesmo arquivo baixado no painel.
 
 ## Estrutura esperada da pasta de dados — Interior
 

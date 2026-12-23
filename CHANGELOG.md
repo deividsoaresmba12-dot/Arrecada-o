@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.3 — 23/12/2026
+
+- Leste: o arquivo `painel_leste_gc10k_dados.json` da pasta passa a ser **juntado** com os acionamentos do navegador, matrícula por matrícula (vale o registro mais recente). Antes valia o lado gravado por último inteiro, e um arquivo copiado para a pasta podia ser ignorado e sobrescrito pelos dados do navegador. Mostra aviso com quantos acionamentos vieram do arquivo.
+
 ## 2.15.2 — 23/12/2026
 
 - Leste: pagamento na base **no mesmo mês do acionamento** (mesmo antes da data do acionamento) passa a contar como retorno ("Pagamento identificado").
