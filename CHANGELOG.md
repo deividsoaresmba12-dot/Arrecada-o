@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.0 — 29/12/2026
+
+- Leste: **meta recuperável fixa no mês**. A matrícula que fica em Cobrança direta ou Análise interna entra na meta do mês com o valor que tinha ao entrar (saldo vencido + arrecadado no mês até ali) e fica até o fim do mês, mesmo que pague, mude de ação ou o saldo vencido seja atualizado. Quem entra depois, numa base mais nova, é somado. O registro fica neste navegador e vai junto no `painel_leste_gc10k_dados.json` e no retrato HTML; o botão **Importar acionamentos (JSON)** também traz a meta do mês.
+
 ## 2.16.1 — 29/12/2026
 
 - Leste: **faturamento sem repetição** — se a mesma matrícula aparece em mais de um arquivo de faturamento do mesmo mês (por exemplo, uma Fatura de ciclo antiga na raiz da pasta e a da subpasta do ciclo), vale o arquivo mais recente. A linha de status avisa quanto foi descartado, e a lista de arquivos (passe o mouse) mostra o total de cada arquivo.

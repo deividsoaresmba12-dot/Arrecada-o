@@ -74,17 +74,42 @@ const AC_META=['Cobrança direta','Análise interna'];
 const naMeta=r=>AC_META.includes(r.ac)||!!r.reb;
 const ultPag=()=>{let m='';ROWS.forEach(r=>{if(r.pg&&r.pg>m)m=r.pg});return m};
 /* acionadas que pagaram no mês e saíram da Cobrança direta/Análise interna: o valor pago entra no recuperado, sem mudar a meta */
-const metaExtra=L=>L.filter(r=>!naMeta(r)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
+/* meta FIXA do mês: a matrícula que fica em Cobrança direta ou Análise interna entra na meta do mês com o valor que
+   tinha ao entrar (saldo vencido + arrecadado no mês até ali) e fica até o fim do mês, mesmo que pague ou mude de ação.
+   Quem entra depois (base mais nova) é somado. Registro: MREG[mês][matrícula]={mv,d}. */
+let MREG={},MREG_OK=!window.claude;const MREG_KEY='gc10k_meta_reg';
+try{MREG=JSON.parse(localStorage.getItem(MREG_KEY)||'{}')||{}}catch(e){MREG={}}
+const avig=r=>r.a[r.a.length-1]||0;
+function mregJuntar(src){let mud=0;for(const [mes,it] of Object.entries(src||{})){if(!it||typeof it!=='object')continue;const d=MREG[mes]||(MREG[mes]={});
+  for(const [m,x] of Object.entries(it)){if(!x||typeof x.mv!=='number')continue;const o=d[m];const ganha=!o||(!!x.fx!==!!o.fx?!!x.fx:(x.d||'')<(o.d||''));if(ganha&&(!o||o.mv!==x.mv||!!o.fx!==!!x.fx)){d[m]={mv:x.mv,d:x.d||'',...(x.fx?{fx:1}:{})};mud++}}}
+  return mud}
+function mregGravar(mes){try{localStorage.setItem(MREG_KEY,JSON.stringify(MREG))}catch(e){}
+  if(db&&mes)db.collection('meta').doc(mes).set({mes,itens:MREG[mes]}).catch(()=>{});
+  if(typeof agendarJSON==='function'&&typeof RETRATO!=='undefined'&&!RETRATO)agendarJSON()}
+function mregAtualizar(){
+  if(!ROWS.length||!MREG_OK||(typeof RETRATO!=='undefined'&&RETRATO))return;
+  const mes=META.ref,it=MREG[mes]||(MREG[mes]={}),hoje=ultPag()||new Date().toISOString().slice(0,10);let novo=0;
+  ROWS.forEach(r=>{if(naMeta(r)&&!it[r.m]){it[r.m]={mv:Math.round((sv(r)+avig(r))*100)/100,d:hoje};novo++}});
+  Object.keys(MREG).filter(k=>k<mes).sort().slice(0,-2).forEach(k=>delete MREG[k]);
+  if(novo)mregGravar(mes);
+}
+const mregDe=r=>{const it=MREG[META.ref];return it&&it[r.m]};
+const vigente=()=>mIx()===nMes()-1;
+const inMeta=r=>vigente()&&MREG[META.ref]&&Object.keys(MREG[META.ref]).length?!!mregDe(r):naMeta(r);
+const metaExtra=L=>L.filter(r=>!inMeta(r)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
 function metaRec(L){
-  const R=L.filter(naMeta);if(!R.length)return '';
+  mregAtualizar();
+  const R=L.filter(inMeta);if(!R.length)return '';
+  const fixa=vigente()&&!!MREG[META.ref]&&R.some(mregDe);
   const X=metaExtra(L),recX=sum(X,aM);
-  const rec=sum(R,aM)+recX,meta=sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
+  const rec=sum(R,aM)+recX,meta=fixa?sum(R,r=>(mregDe(r)||{}).mv||0):sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
+  const sairam=R.filter(r=>!AC_META.includes(r.ac)).length;
   const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
   const ate=mSel<0&&up&&up.slice(0,7)===META.ref?'até '+up.slice(8,10)+'/'+up.slice(5,7):'';
   return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
    <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
    <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
-   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna${R.some(r=>r.reb)?` (${R.filter(r=>r.reb).length} já quitaram o vencido)`:''} · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
+   <div class="mr-n">${R.length} matrículas ${fixa?'na meta fixa do mês (entraram em Cobrança direta ou Análise interna)':'em Cobrança direta e Análise interna'}${sairam?` (${sairam} já ${sairam===1?'saiu':'saíram'} da cobrança)`:''} · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
 }
 function renderKpis(L){
   const mi=mIx();
@@ -967,7 +992,7 @@ function agendarJSON(){clearTimeout(tGrava);tGrava=setTimeout(gravarJSON,1200)}
 async function gravarJSON(){
   if(!PASTA||!PASTA_RW||!ROWS.length)return false;
   const ult=await idb.get('ultimo');
-  const reg={v:1,app:'leste-gc10k',sig:(ult&&ult.sig)||SIG,salvoEm:(ult&&ult.salvoEm)||new Date().toISOString(),pasta:PASTA.name,rows:ROWS,meta:(ult&&ult.meta)||META,acion:ACION,acionAt:acionAt()};
+  const reg={v:1,app:'leste-gc10k',sig:(ult&&ult.sig)||SIG,salvoEm:(ult&&ult.salvoEm)||new Date().toISOString(),pasta:PASTA.name,rows:ROWS,meta:(ult&&ult.meta)||META,acion:ACION,acionAt:acionAt(),metaReg:MREG};
   try{const fh=await PASTA.getFileHandle(ARQ_JSON,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(reg));await w.close();return true}catch(e){return false}
 }
 /* acionamentos: junta navegador + arquivo da pasta, matrícula por matrícula; vale o registro mais recente (campo at) */
@@ -977,8 +1002,9 @@ function sincAcion(fileReg){
   for(const [m,d] of Object.entries(F)){const l=L[m];if(!l||(d.at||0)>(l.at||0)){M[m]=d;doArq++}}
   for(const [m,l] of Object.entries(L)){const d=F[m];if(!d||(l.at||0)>(d.at||0))doLocal++}
   if(doArq){ACION=M;try{localStorage.setItem(LSKEY,JSON.stringify(ACION))}catch(e){}setAcionAt(Math.max(acionAt(),fileReg.acionAt||0));if(ROWS.length)render();toast(doArq+' acionamento(s) trazido(s) do arquivo '+ARQ_JSON+'.')}
+  let doMeta=0;if(fileReg&&fileReg.metaReg){const antes=JSON.stringify(MREG);doMeta=mregJuntar(fileReg.metaReg);if(doMeta){try{localStorage.setItem(MREG_KEY,JSON.stringify(MREG))}catch(e){}if(ROWS.length)render();toast('Meta fixa do mês trazida do arquivo '+ARQ_JSON+'.')}if(JSON.stringify(fileReg.metaReg)!==JSON.stringify(MREG))doLocal++}else if(fileReg&&Object.keys(MREG).length)doLocal++;
   if(doLocal||!fileReg)agendarJSON();
-  return doArq?'arquivo':'local';
+  return doArq||doMeta?'arquivo':'local';
 }
 async function lerPastaH(h,pedir,forcar){
   if(!(await permissao(h,pedir))){botoesPasta(true);return false}
@@ -1038,7 +1064,7 @@ async function gerarRetratoHTML(){
   let html=await txt('index.html');const css=await txt('css/style.css'),app=await txt('js/app.js');
   const img=async f=>paraDataURL(base+'../img/'+f);
   const agora=new Date().toLocaleString('pt-BR');
-  const dados={rows:ROWS,meta:{...META,retrato:agora},acion:ACION};
+  const dados={rows:ROWS,meta:{...META,retrato:agora},acion:ACION,metaReg:MREG};
   const js=x=>x.replace(/<\/script/gi,'<\\/script');
   const troca=(a,b)=>{if(!html.includes(a))throw new Error('Estrutura da página não reconhecida.');html=html.split(a).join(b)};
   troca('<link rel="stylesheet" href="css/style.css">','<style>\n'+css+'\n</style>');
@@ -1078,7 +1104,7 @@ $('resps').onclick=e=>{const sb=e.target.closest('.stb');if(sb){const rp=sb.data
   const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}xls(R,k+' - pendentes - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
 $('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
 $('kpis').addEventListener('keydown',e=>{if(e.target.id==='metaRec'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
-$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();const XS=new Set(metaExtra(filtered()).map(r=>r.m));openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês'+(XS.size?' · mais '+XS.size+' acionadas que pagaram no mês e saíram da cobrança (só o valor pago)':''),f:r=>naMeta(r)||XS.has(r.m),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
+$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();const XS=new Set(metaExtra(filtered()).map(r=>r.m));openList({t:'Meta recuperável · '+MESES_L[vi],sub:(vigente()&&MREG[META.ref]?'Meta fixa do mês: matrículas que entraram em Cobrança direta ou Análise interna · meta de cada uma = saldo vencido + arrecadado no mês quando entrou':'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês')+(XS.size?' · mais '+XS.size+' acionadas que pagaram no mês e saíram da cobrança (só o valor pago)':''),f:r=>inMeta(r)||XS.has(r.m),o:(a,b)=>((mregDe(b)||{}).mv??(sv(b)+aM(b)))-((mregDe(a)||{}).mv??(sv(a)+aM(a))),lvl:'#1aa89a',chips:true});return}
   const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
@@ -1113,14 +1139,21 @@ $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 
 /* ---------- carga ---------- */
 /* retrato: os acionamentos vêm embutidos no arquivo; o que for registrado depois fica só neste navegador, separado do painel online */
-if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;LSKEY='acionGC10k_retrato_'+(D.meta.retrato||'');ACION=lsHas()?lsGet():(D.acion||{});ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else{ACION=lsGet();status();autoPasta()}
+if(window.DADOS_EMBUTIDOS&&window.DADOS_EMBUTIDOS.rows){const D=window.DADOS_EMBUTIDOS;LSKEY='acionGC10k_retrato_'+(D.meta.retrato||'');ACION=lsHas()?lsGet():(D.acion||{});MREG=D.metaReg||{};ROWS=D.rows;PUB=D.rows;META=D.meta;RETRATO=D.meta.retrato||'';document.body.classList.add('retrato');$('sheet').classList.remove('vazio');afterLoad()}else{ACION=lsGet();status();autoPasta()}
 (async()=>{
   if(!window.claude||!window.claude.use)return;
   try{downloads=await claude.use('downloads')}catch(e){}
   try{user=await claude.use('user');if(user){uid=await user.id();const c=await user.can('data.write');if(c===false)canWrite=false}}catch(e){}
   try{db=await claude.use('db')}catch(e){db=null}
-  if(!db){if(ROWS.length){status();renderCrit()}return}
+  if(!db){MREG_OK=true;if(ROWS.length){status();renderCrit();render()}return}
   const tm=setTimeout(()=>toast('Os registros de acionamento ainda não carregaram; podem estar desatualizados.'),10000);
+  const tmM=setTimeout(()=>{if(!MREG_OK){MREG_OK=true;if(ROWS.length)render()}},8000);
+  try{db.collection('meta').onSnapshot(snap=>{const src={};snap.docs.forEach(d=>{const v=d.data();if(v&&v.mes&&v.itens)src[v.mes]=v.itens});
+    if(!snap.metadata.fromCache||Object.keys(src).length){clearTimeout(tmM);
+      /* o compartilhado vale: começa dele e junta o que só existe aqui */
+      const loc=MREG;MREG={};mregJuntar(src);const antes=JSON.stringify(MREG);mregJuntar(loc);MREG_OK=true;
+      if(JSON.stringify(MREG)!==antes)for(const mes of Object.keys(MREG))mregGravar(mes);else{try{localStorage.setItem(MREG_KEY,JSON.stringify(MREG))}catch(e){}}
+      if(ROWS.length)render()}},()=>{clearTimeout(tmM);MREG_OK=true;if(ROWS.length)render()})}catch(e){MREG_OK=true}
   db.collection('acion').onSnapshot(snap=>{
     if(!snap.metadata.fromCache)clearTimeout(tm);
     const A={};snap.docs.forEach(d=>{const v=d.data();if(v)A[d.id]=v});
