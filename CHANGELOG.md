@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.16.0 — 29/12/2026
+
+- Leste: **pasta base com arquivos brutos**. Conectando a pasta base (com as subpastas Arrecadação, Faturamento e Top GC10k Leste e o arquivo Saldo de contas - Vencido), o painel lê a planilha GC 10k para a lista de matrículas e usa os arquivos brutos para a **arrecadação** (Acomp. de Arrecadação R1/R4 do mês e ZIPs dos meses passados), o **faturamento** (Fatura de ciclo de cada pasta, somadas), o **último pagamento** e o **saldo vencido**. ZIPs de outros anos são ignorados.
+- Leste: o JSON de **tratativas** da pasta é lido sozinho: matrícula da base com tratativa, pagamento no mês e sem acionamento passa a acionada (canal Tratativa) e conta na meta.
+- Leste: a linha de status mostra de onde vieram os números (passe o mouse para ver os arquivos). O `painel_municipal_dados.json` da mesma pasta não força nova leitura.
+
 ## 2.15.4 — 23/12/2026
 
 - Leste: botão **Importar acionamentos (JSON)**, que junta ao painel os acionamentos de um arquivo `painel_leste_gc10k_dados.json` escolhido na hora (sem depender da pasta conectada). Ao abrir a pasta pelo modo alternativo (seleção de pasta sem conexão), o JSON que estiver nela também é lido.

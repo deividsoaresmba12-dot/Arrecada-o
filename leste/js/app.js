@@ -676,6 +676,204 @@ function parseWb(wb){
   if(!rows.length)throw new Error('Nenhuma matrícula encontrada na base_GC_10k.');
   return{rows,ref};
 }
+/* ---------- pasta base com arquivos brutos (Arrecadação, Faturamento, Saldo de contas, tratativas) ----------
+   A base GC 10k (planilha) define as matrículas, o responsável, o macro cluster e a ação.
+   Quando a pasta tem os arquivos brutos, eles substituem, para essas matrículas:
+   - faturamento do ano (Fatura de ciclo: CSV ou ZIP, coluna Valor Parcela, mês pela Referência de Leitura)
+   - arrecadação do ano (Acomp. de Arrecadação R1/R4: CSV ou ZIP; R4-1 = janeiro … sem número = mês vigente)
+   - último pagamento do mês vigente (data e valor)
+   - saldo vencido (Saldo de contas - Vencido: coluna de saldo)
+   Tratativas (JSON tratativas_clientes): quem tem tratativa, está na base, pagou no mês vigente e ainda não tem
+   acionamento é registrado como acionado (canal Tratativa), para o pagamento contar na meta. */
+const BRUTO=(()=>{
+  const MNOME={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+  const sa=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const norm=s=>sa(s).toLowerCase().replace(/\s+/g,' ').trim();
+  const numBRs=s=>{s=String(s??'').trim().replace(/^"|"$/g,'');if(!s)return 0;if(/^-?\d+(\.\d+)?(e-?\d+)?$/i.test(s))return +s;const neg=s.startsWith('-');s=s.replace(/[^\d,]/g,'').replace(',','.');const v=parseFloat(s)||0;return neg?-v:v;};
+  const ym=(y,m)=>`${y}-${String(m).padStart(2,'0')}`;
+  const serial=v=>{v=String(v??'').trim();if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Date.UTC(1899,11,30)+(+v)*864e5);return `${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`;}if(/^\d{4}-\d{2}-\d{2}/.test(v)){const [y,m,dd]=v.slice(0,10).split('-');return `${dd}/${m}/${y}`;}return v;};
+  const deU=s=>s.replace(/#U([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+  const base=n=>deU(String(n).split(/[\\/]/).pop());
+  async function zipEntries(file){
+    const tail=Math.min(file.size,66000), tb=new DataView(await file.slice(file.size-tail).arrayBuffer());
+    let e=-1; for(let i=tail-22;i>=0;i--){if(tb.getUint32(i,true)===0x06054b50){e=i;break;}}
+    if(e<0)throw new Error('ZIP inválido ou corrompido');
+    let n=tb.getUint16(e+10,true), cdSize=tb.getUint32(e+12,true), cdOff=tb.getUint32(e+16,true);
+    if(cdOff===0xFFFFFFFF||n===0xFFFF){const loc=e-20; if(loc>=0&&tb.getUint32(loc,true)===0x07064b50){const z64=Number(tb.getBigUint64(loc+8,true));const zb=new DataView(await file.slice(z64,z64+56).arrayBuffer());n=Number(zb.getBigUint64(32,true));cdSize=Number(zb.getBigUint64(40,true));cdOff=Number(zb.getBigUint64(48,true));}}
+    const cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer()), u8=new Uint8Array(cd.buffer), out=[]; let p=0;
+    for(let k=0;k<n&&p+46<=cd.byteLength;k++){
+      if(cd.getUint32(p,true)!==0x02014b50)break;
+      const flag=cd.getUint16(p+8,true),method=cd.getUint16(p+10,true),tm=cd.getUint16(p+12,true),dt=cd.getUint16(p+14,true);
+      let csz=cd.getUint32(p+20,true),usz=cd.getUint32(p+24,true);const nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true);let off=cd.getUint32(p+42,true);
+      const nb=u8.subarray(p+46,p+46+nl), name=deU(new TextDecoder(flag&0x800?'utf-8':'windows-1252').decode(nb));
+      let q=p+46+nl; const xe=q+xl; while(q+4<=xe){const id=cd.getUint16(q,true),sz=cd.getUint16(q+2,true);if(id===1){let r=q+4;if(usz===0xFFFFFFFF){usz=Number(cd.getBigUint64(r,true));r+=8;}if(csz===0xFFFFFFFF){csz=Number(cd.getBigUint64(r,true));r+=8;}if(off===0xFFFFFFFF){off=Number(cd.getBigUint64(r,true));}}q+=4+sz;}
+      const date=new Date(1980+(dt>>9),((dt>>5)&15)-1,dt&31,tm>>11,(tm>>5)&63,(tm&31)*2);
+      if(!name.endsWith('/'))out.push({name,method,csz,usz,off,date:+date});
+      p+=46+nl+xl+cl;
+    }
+    return out;
+  }
+  async function zipStream(file,en){
+    const lh=new DataView(await file.slice(en.off,en.off+30).arrayBuffer());
+    if(lh.getUint32(0,true)!==0x04034b50)throw new Error('ZIP com entrada inválida: '+en.name);
+    const start=en.off+30+lh.getUint16(26,true)+lh.getUint16(28,true), raw=file.slice(start,start+en.csz).stream();
+    if(en.method===0)return raw; if(en.method===9)throw new Error('ZIP com compressão Deflate64: recompacte com 7-Zip/WinRAR no formato ZIP normal ou extraia o arquivo na pasta'); if(en.method!==8)throw new Error('compressão do ZIP não suportada (método '+en.method+')');
+    if(typeof DecompressionStream==='undefined')throw new Error('Este navegador não abre ZIP. Use Chrome ou Edge atualizados.');
+    return raw.pipeThrough(new DecompressionStream('deflate-raw'));
+  }
+  async function zipText(file,en){const r=(await zipStream(file,en)).getReader(),parts=[];let n=0;for(;;){const {done,value}=await r.read();if(done)break;parts.push(value);n+=value.length;}const u=new Uint8Array(n);let o=0;for(const p of parts){u.set(p,o);o+=p.length;}return new TextDecoder('utf-8').decode(u);}
+  /* grupo do arquivo: R1/R4 na arrecadação; pasta + grupo/ciclo no faturamento (grupos diferentes do mesmo mês são somados) */
+  const tagDe=(tipo,path)=>{const parts=path.split(/ \/ |\//);
+    if(tipo==='arr'){for(const t of parts.slice().reverse()){const m=norm(t).match(/(?:^|[^a-z0-9])r ?(\d{1,2})(?![0-9])/);if(m)return 'R'+m[1];}return '';}
+    if(tipo==='fat'){let g='';for(const t of parts.slice().reverse()){const x=norm(t),m=x.match(/grupo ?(\d+)/)||x.match(/ciclo ?\(([^)]*)\)/)||x.match(/\(ciclo ?(\d+)\)/);if(m){g=m[1];break;}}const pasta=parts.length>1?parts.slice(0,-1).filter(p=>!/\.zip$/i.test(p)).join('/'):'';return (pasta+'|'+g).replace(/^\|/,'');}
+    return '';};
+  function classificar(h){
+    const H=h.map(norm), has=re=>H.findIndex(x=>re.test(x));
+    const iK=has(/^(num_ligacao|n\.? ?da ligacao|n[ºo°]? ?ligacao|n\. ligacao|matricula|ligacao)$/);
+    if(iK<0)return null;
+    if(has(/^valor parcela$/)>=0)return {tipo:'fat',iK,iV:has(/^valor parcela$/),iRef:has(/^referencia de leitura$/)};
+    if(has(/^valor pago$/)>=0)return {tipo:'arr',iK,iV:has(/^valor pago$/),iDp:has(/^data pagto\.?$/)};
+    if(has(/saldo/)>=0&&has(/^cidade$/)<0)return {tipo:'sal',iK,iS:has(/saldo/)};
+    return null;
+  }
+  const splitCSV=(t,sep)=>{const o=[];let cur='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=c;}else if(c==='"')q=true;else if(c===sep){o.push(cur);cur='';}else cur+=c;}o.push(cur.replace(/\r$/,''));return o;};
+  async function lerCSV(stream,S,onRow){
+    const r=stream.getReader(); let rest=null, hdr=null, cls=null, dec=null, sep=';', n=0, fast=false;
+    const keyAt=(b,s,e)=>{let i=s; if(b[i]===0xEF&&b[i+1]===0xBB&&b[i+2]===0xBF)i+=3; if(b[i]===34)i++; let v=0,d=0; while(i<e){const c=b[i]; if(c<48||c>57)break; v=v*10+(c-48); i++; d++;} return d?v:-1;};
+    const linha=(b,s,e)=>{
+      if(e>s&&b[e-1]===13)e--; if(e<=s)return;
+      if(!hdr){
+        let t; try{t=new TextDecoder('utf-8',{fatal:true}).decode(b.subarray(s,e));dec=new TextDecoder('utf-8');}catch(_){t=new TextDecoder('windows-1252').decode(b.subarray(s,e));dec=new TextDecoder('windows-1252');}
+        t=t.replace(/^\uFEFF/,''); if(/^sep=/i.test(t)){sep=t.slice(4,5)||';';return;}
+        if(!t.includes(';')&&!t.includes(','))return; if(!t.includes(';'))sep=',';
+        const h=splitCSV(t,sep).map(x=>x.trim()), c=classificar(h); if(!c)return;
+        hdr=h; cls=c; fast=c.iK===0; onRow(null,cls); return;
+      }
+      if(fast){const k=keyAt(b,s,e); if(k<0||!S.has(k))return;}
+      const f=splitCSV(dec.decode(b.subarray(s,e)),sep); const k=+String(f[cls.iK]).replace(/\D/g,''); if(!S.has(k))return;
+      n++; onRow(f,cls,k);
+    };
+    for(;;){
+      const {done,value}=await r.read(); if(done)break;
+      let b=value, p=0;
+      if(rest){const nl=b.indexOf(10); if(nl<0){const t=new Uint8Array(rest.length+b.length);t.set(rest);t.set(b,rest.length);rest=t;continue;} const t=new Uint8Array(rest.length+nl);t.set(rest);t.set(b.subarray(0,nl),rest.length);linha(t,0,t.length);rest=null;p=nl+1;}
+      for(;;){const nl=b.indexOf(10,p); if(nl<0)break; linha(b,p,nl); p=nl+1; if(!hdr&&p>2e6)break;}
+      if(!hdr&&p>2e6){r.cancel();return {cls:null,n:0};}
+      if(p<b.length)rest=b.slice(p);
+    }
+    if(rest)linha(rest,0,rest.length);
+    return {cls,n};
+  }
+  async function lerXLSXstream(file,S,onRow){
+    const ens=await zipEntries(file), sh=ens.filter(e=>/^xl\/worksheets\/sheet\d+\.xml$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))[0];
+    if(!sh)throw new Error('planilha sem abas');
+    let sst=[]; const se=ens.find(e=>/^xl\/sharedStrings\.xml$/i.test(e.name));
+    if(se){const t=await zipText(file,se);sst=[...t.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>[...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join(''));}
+    const ent=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+    const col=s=>{let n=0;for(const c of s)n=n*26+c.charCodeAt(0)-64;return n-1;};
+    const cells=row=>{const o=[];for(const m of row.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const a=m[2]||'',x=m[3]||'';let v='';if(/t="s"/.test(a)){const mm=x.match(/<v>([^<]*)<\/v>/);v=mm?sst[+mm[1]]??'':'';}else if(/t="inlineStr"/.test(a)){v=[...x.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(y=>y[1]).join('');}else{const mm=x.match(/<v>([^<]*)<\/v>/);v=mm?mm[1]:'';}o[col(m[1])]=ent(v);}for(let i=0;i<o.length;i++)if(o[i]===undefined)o[i]='';return o;};
+    const r=(await zipStream(file,sh)).getReader(), td=new TextDecoder('utf-8'); let buf='', hdr=null, cls=null, n=0, linhas=0;
+    for(;;){
+      const {done,value}=await r.read(); if(done)break; buf+=td.decode(value,{stream:true});
+      let p=0;
+      for(;;){const e=buf.indexOf('</row>',p); if(e<0)break; const s=buf.lastIndexOf('<row',e); const row=buf.slice(s,e); p=e+6; linhas++;
+        if(!hdr){const h=cells(row).map(x=>String(x).trim()); const c=classificar(h); if(c){hdr=h;cls=c;onRow(null,cls);} else if(linhas>40){r.cancel();return {cls:null,n:0};} continue;}
+        const x=cells(row); const k=+String(x[cls.iK]??'').replace(/\D/g,''); if(!S.has(k))continue; n++; onRow(x,cls,k);
+      }
+      buf=buf.slice(p);
+    }
+    return {cls,n};
+  }
+  /* lê a pasta; cands = [{name,path,get}] (path relativo, com as subpastas) */
+  async function ler(cands,S,ano,baseNome,onProg){
+    const log=[], fila=[];
+    const ok=c=>!/^~\$|^\./.test(c.name);
+    for(const c of cands.filter(ok)){
+      const nm=c.name;
+      if(baseNome&&c.path===baseNome)continue;
+      if(/\.json$/i.test(nm))continue;
+      if(/\.(xlsx|xlsm)$/i.test(nm)){if(!/saldo/i.test(nm))continue;}
+      else if(!/\.(csv|txt|zip)$/i.test(nm))continue;
+      const yy=[...(c.path.match(/20\d{2}/g)||[])];
+      if(/\.zip$/i.test(nm)&&yy.length&&!yy.includes(String(ano))){log.push({arq:c.path,st:'ignorado',obs:'ano '+yy[yy.length-1]});continue;}
+      let f;try{f=await c.get()}catch(e){log.push({arq:c.path,st:'erro',obs:'não abriu'});continue}
+      if(/\.zip$/i.test(nm)){
+        let ens;try{ens=await zipEntries(f)}catch(e){log.push({arq:c.path,st:'erro',obs:e.message});continue}
+        ens.filter(e=>/\.(csv|txt|xlsx|xlsm)$/i.test(e.name)&&!/^__MACOSX\//.test(e.name)).forEach(e=>fila.push({f,en:e,nome:base(e.name),path:c.path+' / '+base(e.name),data:e.date}));
+      }else fila.push({f,nome:nm,path:c.path,data:f.lastModified});
+    }
+    const lidos=[];let i=0;
+    for(const it of fila){
+      i++;onProg&&onProg(i,fila.length,it.nome);
+      const ag={fat:new Map(),arr:new Map(),dp:new Map(),ult:new Map(),sal:new Map()};let cls=null,n=0;
+      const onRow=(f,c,k)=>{if(!f){cls=c;return}
+        if(c.tipo==='fat'){let mk=null;const rf=c.iRef>=0?serial(f[c.iRef]).match(/(\d{1,2})\/(\d{4})/):null;if(rf)mk=ym(rf[2],+rf[1]);else{const fm=it.nome.match(/(\d{1,2})[-_.](\d{4})/);if(fm)mk=ym(fm[2],+fm[1]);}if(!mk)return;
+          const mm=ag.fat.get(mk)||new Map();ag.fat.set(mk,mm);mm.set(k,(mm.get(k)||0)+numBRs(f[c.iV]));}
+        else if(c.tipo==='arr'){const vp=numBRs(f[c.iV]);ag.arr.set(k,(ag.arr.get(k)||0)+vp);const d=c.iDp>=0?serial(f[c.iDp]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/):null;
+          if(d){const key=ym(d[3],+d[2]);ag.dp.set(key,(ag.dp.get(key)||0)+1);const iso=`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`;const o=ag.ult.get(k);if(!o||iso>o[0])ag.ult.set(k,[iso,vp]);else if(iso===o[0])o[1]+=vp;if(!ag.maxd||iso>ag.maxd)ag.maxd=iso;}}
+        else if(c.tipo==='sal'){ag.sal.set(k,(ag.sal.get(k)||0)+numBRs(f[c.iS]));}
+      };
+      try{
+        if(/\.(xlsx|xlsm)$/i.test(it.nome)){const src=it.en?await new Response(await zipStream(it.f,it.en)).blob():it.f;n=(await lerXLSXstream(src,S,onRow)).n}
+        else{const st=it.en?await zipStream(it.f,it.en):it.f.stream();n=(await lerCSV(st,S,onRow)).n}
+      }catch(err){log.push({arq:it.path,st:'erro',obs:err.message||String(err)});continue}
+      if(!cls){log.push({arq:it.path,st:'ignorado',obs:'tipo de arquivo não reconhecido pelo cabeçalho'});continue}
+      let mes=null;
+      if(cls.tipo==='arr'){const nm=norm(it.nome);const mn=Object.keys(MNOME).find(x=>nm.includes(x));const dp=[...ag.dp.entries()].sort((a,b)=>b[1]-a[1]);const yy=it.path.match(/20\d{2}/g);
+        const rn=nm.replace(/\.(csv|txt|xlsx|xlsm)$/,'').match(/(?:^|[^a-z0-9])r ?\d{1,2} ?- ?(\d{1,2})(?![0-9])/);
+        const num=rn&&+rn[1]>=1&&+rn[1]<=12?+rn[1]:(mn?MNOME[mn]:null);
+        if(num){const a=yy?yy[yy.length-1]:(dp.find(([k])=>+k.slice(5)===num)?.[0].slice(0,4)||dp[0]?.[0].slice(0,4)||String(ano));mes=ym(a,num);}
+        else if(dp[0])mes=dp[0][0];
+        if(!mes){log.push({arq:it.path,st:'ignorado',obs:'não consegui saber o mês da arrecadação'});continue}}
+      lidos.push({it,cls,ag,n,mes});
+    }
+    /* mesmo tipo + mês + grupo: vale o arquivo mais recente */
+    const pick=new Map();
+    for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];
+      for(const m of ms){const k=L.cls.tipo+'|'+m+'|'+tagDe(L.cls.tipo,L.it.path),o=pick.get(k);if(!o||L.it.data>o.it.data)pick.set(k,L)}}
+    const FAT=new Map(),ARR=new Map();let SAL=null,mVig='',ULT=new Map(),ate='';const usados=new Set();
+    const soma=(dst,m,src)=>{const d=dst.get(m)||new Map();dst.set(m,d);for(const [k,v] of src)d.set(k,(d.get(k)||0)+v)};
+    for(const [k,L] of pick){const [t,m]=k.split('|');usados.add(L);
+      if(t==='fat')soma(FAT,m,L.ag.fat.get(m));else if(t==='arr')soma(ARR,m,L.ag.arr);else{SAL=SAL||new Map();for(const [x,v] of L.ag.sal)SAL.set(x,v)}}
+    mVig=[...ARR.keys()].filter(m=>m.startsWith(ano+'-')).sort().pop()||'';
+    for(const [k,L] of pick){const [t,m]=k.split('|');if(t!=='arr'||m!==mVig)continue;if(L.ag.maxd&&L.ag.maxd>ate)ate=L.ag.maxd;
+      for(const [x,[d,v]] of L.ag.ult){const o=ULT.get(x);if(!o||d>o[0])ULT.set(x,[d,v]);else if(d===o[0])o[1]+=v}}
+    const TIPO={fat:'Faturamento',arr:'Arrecadação',sal:'Saldo vencido'};
+    for(const L of lidos){const tg=tagDe(L.cls.tipo,L.it.path);log.push({arq:L.it.path,st:usados.has(L)?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(L.cls.tipo==='arr'&&tg?' '+tg:''),mes:L.cls.tipo==='arr'?L.mes:L.cls.tipo==='fat'?[...L.ag.fat.keys()].sort().join(', '):'',obs:usados.has(L)?L.n+' linhas das matrículas da base':'mesmo mês já lido em arquivo mais recente'})}
+    return {FAT,ARR,SAL,ULT,mVig,ate,log};
+  }
+  /* aplica nas linhas da base (antes da classificação final) */
+  function aplicar(rows,res,ano){
+    const meses=Array.from({length:12},(_,i)=>ym(ano,i+1));
+    const temF=meses.map(m=>res.FAT.has(m)),temA=meses.map(m=>res.ARR.has(m));
+    let nm=rows[0]?rows[0].f.length:0;const ult=Math.max(nm,...meses.map((m,i)=>temF[i]||temA[i]?i+1:0));
+    const tot={fp:0,fa:0,ap:0,aa:0};
+    rows.forEach(r=>{while(r.f.length<ult)r.f.push(0);while(r.a.length<ult)r.a.push(0);
+      for(let i=0;i<ult;i++){
+        if(temF[i]){tot.fp+=r.f[i];r.f[i]=Math.round((res.FAT.get(meses[i]).get(r.m)||0)*100)/100;tot.fa+=r.f[i]}
+        if(temA[i]){tot.ap+=r.a[i];r.a[i]=Math.round((res.ARR.get(meses[i]).get(r.m)||0)*100)/100;tot.aa+=r.a[i]}}
+      if(res.mVig){const u=res.ULT.get(r.m);if(u){r.pg=u[0];r.pgv=Math.round(u[1]*100)/100}else{delete r.pg;delete r.pgv}}
+      if(res.SAL)r.vd=Math.round((res.SAL.get(r.m)||0)*100)/100;
+    });
+    return {mesesF:meses.filter((m,i)=>temF[i]),mesesA:meses.filter((m,i)=>temA[i]),ult,tot};
+  }
+  /* tratativas: registra como acionadas as matrículas da base que pagaram no mês vigente e ainda não têm acionamento */
+  function tratativas(T,rows,acion,nomeArq){
+    const by=new Map(rows.map(r=>[String(r.m),r]));let novos=0,soma=0;const out={...acion};
+    for(const [m,t] of Object.entries(T||{})){const r=by.get(String(m));if(!r||!t||!Array.isArray(t.hist)||!t.hist.length)continue;
+      const x=out[m];if(x&&(x.da||x.ret||(x.st&&x.st!=='Pendente')))continue;
+      const am=r.a[r.a.length-1]||0;if(am<=0.01)continue;
+      const H=t.hist.filter(h=>h&&h.em).slice().sort((a,b)=>String(a.em).localeCompare(String(b.em)));if(!H.length)continue;
+      const ent=h=>({st:'Acionado',da:String(H[0].em).slice(0,10),canal:'Tratativa',qm:'Executivo GC',obs:((h.plano?h.plano+': ':'')+String(h.txt||'').replace(/\s+/g,' ')).slice(0,400),dr:'',prev:'',prevObs:'',ret:'',by:'',at:Date.parse(h.em)||Date.now(),imp:nomeArq});
+      const hist=H.map(ent),last=hist[hist.length-1];
+      out[m]={m:+m,st:last.st,da:last.da,canal:last.canal,qm:last.qm,obs:last.obs,dr:'',prev:'',prevObs:'',ret:'',by:'',at:last.at,h:hist.slice(-15)};
+      novos++;soma+=am;
+    }
+    return {acion:out,novos,soma};
+  }
+  return {ler,aplicar,tratativas};
+})();
+
 /* ---------- leitura da planilha: pasta conectada ou arquivo escolhido ---------- */
 const scoreNome=n=>(/10\s*k/i.test(n)?8:0)+(/garantia/i.test(n)?4:0)+(/\bgc\b|gc[_\s.-]/i.test(n)?2:0)+(/les?te?/i.test(n)?1:0);
 async function carregarArquivos(cands,origem,modo){
@@ -685,17 +883,49 @@ async function carregarArquivos(cands,origem,modo){
   const erros=[];
   for(const x of fs.slice(0,15)){
     try{const wb=XLSX.read(new Uint8Array(await x.f.arrayBuffer()),{type:'array',cellDates:true});if(!wb.Sheets['base_GC_10k']){erros.push(x.c.name+': sem a aba base_GC_10k');continue}
-      AC_DERIV=0;const p=parseWb(wb);ajusta(p.rows);
-      ROWS=p.rows;PUB=p.rows;LOCAL=true;META={ref:p.ref,saldo:'arquivo de '+new Date(x.f.lastModified).toLocaleDateString('pt-BR'),arquivo:x.c.path||x.c.name,origem:origem.rotulo};
-      $('sheet').classList.remove('vazio');afterLoad();return {arquivo:x.c.name,linhas:ROWS.length}}
+      AC_DERIV=0;const p=parseWb(wb);
+      const fontes=await lerBrutos(cands,p,x.c.path);
+      ajusta(p.rows);
+      ROWS=p.rows;PUB=p.rows;LOCAL=true;META={ref:p.ref,saldo:'arquivo de '+new Date(x.f.lastModified).toLocaleDateString('pt-BR'),arquivo:x.c.path||x.c.name,origem:origem.rotulo,...(fontes?{fontes:fontes.txt,fontesLog:fontes.log}:{})};
+      await lerTratativas(cands);
+      $('sheet').classList.remove('vazio');afterLoad();return {arquivo:x.c.name,linhas:ROWS.length,fontes}}
     catch(e){erros.push(x.c.name+': '+(e.message||'não foi possível ler'))}
   }
   throw new Error('Nenhuma planilha com a aba base_GC_10k no formato esperado. '+erros.slice(0,3).join(' · '));
 }
 window.carregarArquivos=carregarArquivos;
+/* arquivos brutos da pasta (Arrecadação, Faturamento, Saldo de contas) por cima da planilha */
+const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const faixa=ms=>!ms.length?'':ms.length===1?MES3[+ms[0].slice(5)-1]:MES3[+ms[0].slice(5)-1]+'–'+MES3[+ms[ms.length-1].slice(5)-1];
+async function lerBrutos(cands,p,basePath){
+  const tem=cands.some(c=>/\.(csv|txt|zip)$/i.test(c.name)||(/saldo/i.test(c.name)&&/\.(xlsx|xlsm)$/i.test(c.name)&&c.path!==basePath));
+  if(!tem)return null;
+  const ano=+p.ref.slice(0,4),S=new Set(p.rows.map(r=>r.m));
+  const res=await BRUTO.ler(cands,S,ano,basePath,(i,n,nome)=>{$('srcStatus').innerHTML='<span class="dot"></span>Lendo os arquivos da pasta… '+i+' de '+n+' · '+esc(nome)});
+  if(!res.FAT.size&&!res.ARR.size&&!res.SAL)return {txt:'arquivos da pasta não reconhecidos (valem os números da planilha)',log:res.log};
+  const ap=BRUTO.aplicar(p.rows,res,ano);
+  if(ap.ult)p.ref=ano+'-'+String(ap.ult).padStart(2,'0');
+  const dbr=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+  const partes=[];
+  if(ap.mesesA.length)partes.push('arrecadação dos arquivos ('+faixa(ap.mesesA)+(res.ate?', até '+dbr(res.ate):'')+')');
+  if(ap.mesesF.length)partes.push('faturamento dos arquivos ('+faixa(ap.mesesF)+')');
+  if(res.SAL)partes.push('saldo vencido do arquivo de saldo de contas');
+  const grp=new Map();res.log.filter(x=>x.st==='ok').forEach(x=>{const k=x.arq.split(' / ')[0];const o=grp.get(k)||{n:0,t:x.tipo};o.n++;grp.set(k,o)});
+  const log=[...grp].map(([k,o])=>({arq:k,st:'ok',tipo:o.t,mes:o.n>1?o.n+' arquivos':''})).concat(res.log.filter(x=>x.st!=='ok'));
+  return {txt:partes.join(' · '),log,ate:res.ate};
+}
+/* tratativas (JSON tratativas_clientes) da pasta */
+async function lerTratativas(cands){
+  const js=[];for(const c of cands){if(!/\.json$/i.test(c.name)||!/tratativ/i.test(c.name))continue;try{const f=await c.get();js.push({c,f})}catch(e){}}
+  if(!js.length)return;
+  js.sort((a,b)=>b.f.lastModified-a.f.lastModified);
+  let T;try{T=JSON.parse(await js[0].f.text())}catch(e){toast('Não consegui ler '+js[0].c.name);return}
+  const r=BRUTO.tratativas(T,ROWS,ACION,js[0].c.name);
+  if(r.novos){ACION=r.acion;lsSet();toast(r.novos+' matrícula(s) com tratativa e pagamento no mês registradas como acionadas ('+brl(r.soma)+').')}
+}
 const deArquivos=(list,rot)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,get:async()=>f}));
 async function abrir(cands,origem){try{if(!window.XLSX)throw new Error('A biblioteca do Excel não carregou. Verifique a internet.');$('srcStatus').textContent='Lendo a planilha…';const r=await carregarArquivos(cands,origem);toast(r.linhas+' matrículas carregadas de '+r.arquivo)}catch(err){status();toast(err.message||'Não consegui ler a planilha.')}}
-async function* walk(dir,depth,path){for await(const [name,h] of dir.entries()){if(name.startsWith('.'))continue;if(h.kind==='directory'){if(depth<6)yield* walk(h,depth+1,path+name+'/')}else if(/\.(xlsx|xlsm|xls)$/i.test(name)&&!name.startsWith('~$'))yield {name,path:path+name,get:()=>h.getFile()}}}
+async function* walk(dir,depth,path){for await(const [name,h] of dir.entries()){if(name.startsWith('.'))continue;if(h.kind==='directory'){if(depth<6)yield* walk(h,depth+1,path+name+'/')}else if(/\.(xlsx|xlsm|xls|csv|txt|zip|json)$/i.test(name)&&!name.startsWith('~$'))yield {name,path:path+name,get:()=>h.getFile()}}}
 /* ---------- pasta lembrada: abre sozinho com a última leitura e grava tudo (navegador + JSON na pasta) ---------- */
 const ARQ_JSON='painel_leste_gc10k_dados.json';
 const idb={
@@ -741,7 +971,7 @@ async function lerPastaH(h,pedir,forcar){
   botoesPasta(false);$('srcStatus').innerHTML='<span class="dot"></span>Conferindo a pasta <b>'+esc(h.name)+'</b>…';
   const c=[];try{for await(const x of walk(h,0,''))c.push(x)}catch(e){toast('Não consegui abrir a pasta gravada. Use Trocar pasta.');status();return false}
   const fl=[];for(const x of c){try{const f=await x.get();fl.push(f.name+'|'+f.size+'|'+f.lastModified)}catch(e){}}
-  SIG=fl.filter(n=>!n.startsWith(ARQ_JSON)).sort().join('\n');
+  SIG=fl.filter(n=>!n.startsWith(ARQ_JSON)&&!/^painel_.*_dados\.json\|/i.test(n)).sort().join('\n');
   const ult=await idb.get('ultimo'),arq=await lerJSON(h);
   if(!forcar&&ult&&ult.sig===SIG&&ult.rows){mostrarReg(ult,'nada mudou desde a leitura');sincAcion(arq);return true}
   if(!forcar&&arq&&arq.v===1&&arq.sig===SIG&&arq.rows){await idb.set('ultimo',{...arq,acion:undefined});mostrarReg(arq,'leitura gravada na pasta');sincAcion(arq);return true}
@@ -809,7 +1039,7 @@ window.gerarRetratoHTML=gerarRetratoHTML;
 function status(){
   if(!ROWS.length){$('srcStatus').innerHTML='<span class="dot warn"></span><b>Nenhuma base carregada.</b> Conecte a pasta ou abra a planilha.';return}
   $('srcStatus').innerHTML=RETRATO?`<span class="dot ok"></span><b>Retrato de ${esc(RETRATO)}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · ${Object.keys(ACION).length} acionamentos registrados · os números não se atualizam · <b>contém dados de clientes</b>`
-   :`<span class="dot ok"></span><b>${esc(META.origem||'Planilha')}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · saldo do ${esc(META.saldo)} · acionamentos salvos neste navegador`;
+   :`<span class="dot ok"></span><b>${esc(META.origem||'Planilha')}</b> · ${esc(META.arquivo)} · ${ROWS.length} matrículas · saldo do ${esc(META.saldo)}${META.fontes?` · <span title="${esc((META.fontesLog||[]).filter(x=>x.st==='ok').map(x=>x.arq+(x.tipo?' · '+x.tipo:'')+(x.mes?' · '+x.mes:'')).join('\n'))}">${esc(META.fontes)}</span>`:''} · acionamentos salvos neste navegador`;
 }
 function afterLoad(){
   {const c={};ROWS.forEach(r=>c[r.resp]=(c[r.resp]||0)+1);RESP_ORD=Object.keys(c).filter(k=>k!=='Sem responsável'&&k!==RESP_PADRAO).sort((a,b)=>c[b]-c[a]).concat(RESP_PADRAO?[RESP_PADRAO]:[],'Sem responsável')}

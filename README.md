@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.15.4** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.16.0** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -104,6 +104,27 @@ Minha pasta/
 - Aba **`base_GC_10k`**: cabeçalho na linha 2, com `NUM_LIGACAO` na célula A2 e as colunas na posição da base atual (faturamento jan–dez nas colunas S–AD, arrecadação jan–dez em AF–AQ, `NFC`…`Saldo de Conta` em AS–AX, `Faturamento`/`Arrecadação` do mês, `Status Arrecadação`, `Próx. Vencimento`, `Situação Próx. Venc.`, `Ação`, `Responsavel` e `Observação` em AY–BH). O mês de referência é o último mês com valor.
 - Aba **`Saldo_Vencido`** (opcional): saldo vencido por matrícula; vazio = sem vencido.
 - Aba **`Arr_Vigente`** (opcional): data e valor do último pagamento de cada matrícula, usados no detalhe e no **Pagamento identificado**.
+
+**Pasta base com arquivos brutos (a partir da 2.16.0).** A pasta conectada pode ser a pasta base completa (subpastas incluídas). A planilha GC 10k continua definindo as matrículas, o responsável, o macro cluster e a ação; os arquivos brutos, quando existem, substituem os números dessas matrículas:
+
+```
+Base Painel Interior - Leste/
+├── Arrecadação/
+│   ├── Acomp. de Arrecadação R1.csv          ← mês vigente (substituído todo dia)
+│   ├── Acomp. de Arrecadação R4.csv          ← mês vigente
+│   └── Acomp. de Arrecadação R1 2026.zip …   ← meses passados (R1-1 = janeiro …); ZIPs de outro ano são ignorados
+├── Faturamento/
+│   └── Fatura de ciclo (65)/, (401 a 421)/, (501 a 520)/   ← CSV do mês e ZIPs dos meses passados (coluna Valor Parcela, mês pela Referência de Leitura; as pastas são somadas)
+├── Top GC10k Leste/
+│   ├── 26.11.25 - Base_GC_10k (Garantia de Receita).xlsx   ← base (obrigatória)
+│   └── tratativas_clientes (dd-mm).json                    ← tratativas (opcional)
+└── Saldo de contas - Vencido.xlsx           ← saldo vencido (coluna de saldo)
+```
+
+- **Arrecadação** e **faturamento** do ano vêm dos arquivos; meses sem arquivo ficam com o número da planilha. O último pagamento do mês vigente (data e valor) também vem da arrecadação.
+- **Saldo vencido** vem do arquivo de saldo de contas, no lugar da aba `Saldo_Vencido`.
+- **Tratativas:** do JSON mais recente com `tratativ` no nome. A matrícula da base que tem tratativa, pagou no mês vigente e ainda não tem acionamento é registrada como acionada (canal Tratativa), e o pagamento entra na meta recuperável.
+- A linha de status mostra de onde vieram os números; passe o mouse para ver os arquivos usados.
 
 ### Registros de acionamento
 
