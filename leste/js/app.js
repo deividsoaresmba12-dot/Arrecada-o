@@ -93,6 +93,8 @@ function mregAtualizar(){
   Object.keys(MREG).filter(k=>k<mes).sort().slice(0,-2).forEach(k=>delete MREG[k]);
   if(novo)mregGravar(mes);
 }
+/* meta do mês fixada por decisão (valor total, sem filtro de responsável/cluster) */
+const META_TOTAL_FIXA={'2026-12':1815299.62};
 const mregDe=r=>{const it=MREG[META.ref];return it&&it[r.m]};
 const vigente=()=>mIx()===nMes()-1;
 const inMeta=r=>vigente()&&MREG[META.ref]&&Object.keys(MREG[META.ref]).length?!!mregDe(r):naMeta(r);
@@ -102,14 +104,15 @@ function metaRec(L){
   const R=L.filter(inMeta);if(!R.length)return '';
   const fixa=vigente()&&!!MREG[META.ref]&&R.some(mregDe);
   const X=metaExtra(L),recX=sum(X,aM);
-  const rec=sum(R,aM)+recX,meta=fixa?sum(R,r=>(mregDe(r)||{}).mv||0):sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
+  const semFiltro=L.length===ROWS.length,mt=vigente()&&semFiltro?META_TOTAL_FIXA[META.ref]:0;
+  const rec=sum(R,aM)+recX,meta=mt||(fixa?sum(R,r=>(mregDe(r)||{}).mv||0):sum(R,r=>sv(r)+aM(r))),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
   const sairam=R.filter(r=>!AC_META.includes(r.ac)).length;
   const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
   const ate=mSel<0&&up&&up.slice(0,7)===META.ref?'até '+up.slice(8,10)+'/'+up.slice(5,7):'';
   return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
    <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
    <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
-   <div class="mr-n">${R.length} matrículas ${fixa?'na meta fixa do mês (entraram em Cobrança direta ou Análise interna)':'em Cobrança direta e Análise interna'}${sairam?` (${sairam} já ${sairam===1?'saiu':'saíram'} da cobrança)`:''} · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
+   <div class="mr-n">${mt?'<b>meta fixada em '+brk(mt)+'</b> · ':''}${R.length} matrículas ${fixa||mt?'na meta fixa do mês (entraram em Cobrança direta ou Análise interna)':'em Cobrança direta e Análise interna'}${sairam?` (${sairam} já ${sairam===1?'saiu':'saíram'} da cobrança)`:''} · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
 }
 function renderKpis(L){
   const mi=mIx();

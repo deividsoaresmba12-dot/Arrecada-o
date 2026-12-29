@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.1 — 29/12/2026
+
+- Leste: meta recuperável de **dezembro/2026 fixada em R$ 1,82 mi** (vale para a visão sem filtro de responsável ou macro cluster; com filtro, a meta é a soma das matrículas filtradas). A caixa mostra "meta fixada em …".
+
 ## 2.17.0 — 29/12/2026
 
 - Leste: **meta recuperável fixa no mês**. A matrícula que fica em Cobrança direta ou Análise interna entra na meta do mês com o valor que tinha ao entrar (saldo vencido + arrecadado no mês até ali) e fica até o fim do mês, mesmo que pague, mude de ação ou o saldo vencido seja atualizado. Quem entra depois, numa base mais nova, é somado. O registro fica neste navegador e vai junto no `painel_leste_gc10k_dados.json` e no retrato HTML; o botão **Importar acionamentos (JSON)** também traz a meta do mês.
