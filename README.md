@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.16.0** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.16.1** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -122,6 +122,7 @@ Base Painel Interior - Leste/
 ```
 
 - **Arrecadação** e **faturamento** do ano vêm dos arquivos; meses sem arquivo ficam com o número da planilha. O último pagamento do mês vigente (data e valor) também vem da arrecadação.
+- Se a mesma matrícula aparece em mais de um arquivo de faturamento do mesmo mês, vale o arquivo mais recente (o painel avisa quanto descartou).
 - **Saldo vencido** vem do arquivo de saldo de contas, no lugar da aba `Saldo_Vencido`.
 - **Tratativas:** do JSON mais recente com `tratativ` no nome. A matrícula da base que tem tratativa, pagou no mês vigente e ainda não tem acionamento é registrada como acionada (canal Tratativa), e o pagamento entra na meta recuperável.
 - A linha de status mostra de onde vieram os números; passe o mouse para ver os arquivos usados.

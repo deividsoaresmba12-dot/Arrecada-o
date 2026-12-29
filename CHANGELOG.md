@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.16.1 — 29/12/2026
+
+- Leste: **faturamento sem repetição** — se a mesma matrícula aparece em mais de um arquivo de faturamento do mesmo mês (por exemplo, uma Fatura de ciclo antiga na raiz da pasta e a da subpasta do ciclo), vale o arquivo mais recente. A linha de status avisa quanto foi descartado, e a lista de arquivos (passe o mouse) mostra o total de cada arquivo.
+- Leste: a **meta recuperável** mantém as matrículas de Cobrança direta que quitaram o vencido e passaram para Monitoramento; o que pagaram conta na meta e no recuperado.
+
 ## 2.16.0 — 29/12/2026
 
 - Leste: **pasta base com arquivos brutos**. Conectando a pasta base (com as subpastas Arrecadação, Faturamento e Top GC10k Leste e o arquivo Saldo de contas - Vencido), o painel lê a planilha GC 10k para a lista de matrículas e usa os arquivos brutos para a **arrecadação** (Acomp. de Arrecadação R1/R4 do mês e ZIPs dos meses passados), o **faturamento** (Fatura de ciclo de cada pasta, somadas), o **último pagamento** e o **saldo vencido**. ZIPs de outros anos são ignorados.

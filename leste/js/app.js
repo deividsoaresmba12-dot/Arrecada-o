@@ -70,11 +70,13 @@ const sum=(L,f)=>L.reduce((s,r)=>s+(f(r)||0),0);
 /* meta recuperável do mês: saldo vencido das matrículas em Cobrança direta e Análise interna
    (vencido atual + o que já arrecadaram no mês, para a meta não encolher quando pagam) */
 const AC_META=['Cobrança direta','Análise interna'];
+/* na meta: Cobrança direta e Análise interna da base, inclusive quem quitou o vencido e passou para Monitoramento (r.reb) */
+const naMeta=r=>AC_META.includes(r.ac)||!!r.reb;
 const ultPag=()=>{let m='';ROWS.forEach(r=>{if(r.pg&&r.pg>m)m=r.pg});return m};
 /* acionadas que pagaram no mês e saíram da Cobrança direta/Análise interna: o valor pago entra no recuperado, sem mudar a meta */
-const metaExtra=L=>L.filter(r=>!AC_META.includes(r.ac)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
+const metaExtra=L=>L.filter(r=>!naMeta(r)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
 function metaRec(L){
-  const R=L.filter(r=>AC_META.includes(r.ac));if(!R.length)return '';
+  const R=L.filter(naMeta);if(!R.length)return '';
   const X=metaExtra(L),recX=sum(X,aM);
   const rec=sum(R,aM)+recX,meta=sum(R,r=>sv(r)+aM(r)),p=meta?rec/meta:0,falta=Math.max(0,meta-rec),pagos=R.filter(r=>aM(r)>0).length;
   const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
@@ -82,7 +84,7 @@ function metaRec(L){
   return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
    <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
    <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
-   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
+   <div class="mr-n">${R.length} matrículas em Cobrança direta e Análise interna${R.some(r=>r.reb)?` (${R.filter(r=>r.reb).length} já quitaram o vencido)`:''} · ${pagos} já pagaram no mês${X.length?` · inclui <b>${brk(recX)}</b> de ${X.length} acionadas que pagaram e saíram da cobrança`:''} · <b>falta ${brk(falta)}</b></div></div>`;
 }
 function renderKpis(L){
   const mi=mIx();
@@ -833,14 +835,24 @@ const BRUTO=(()=>{
       for(const m of ms){const k=L.cls.tipo+'|'+m+'|'+tagDe(L.cls.tipo,L.it.path),o=pick.get(k);if(!o||L.it.data>o.it.data)pick.set(k,L)}}
     const FAT=new Map(),ARR=new Map();let SAL=null,mVig='',ULT=new Map(),ate='';const usados=new Set();
     const soma=(dst,m,src)=>{const d=dst.get(m)||new Map();dst.set(m,d);for(const [k,v] of src)d.set(k,(d.get(k)||0)+v)};
+    /* faturamento: cada matrícula pertence a um ciclo; se aparecer em mais de um arquivo do mesmo mês, vale o arquivo mais recente (evita contar a mesma fatura duas vezes) */
+    const porMes=new Map(),dupF=new Map();
     for(const [k,L] of pick){const [t,m]=k.split('|');usados.add(L);
-      if(t==='fat')soma(FAT,m,L.ag.fat.get(m));else if(t==='arr')soma(ARR,m,L.ag.arr);else{SAL=SAL||new Map();for(const [x,v] of L.ag.sal)SAL.set(x,v)}}
+      if(t==='fat'){const a=porMes.get(m)||[];a.push(L);porMes.set(m,a)}else if(t==='arr')soma(ARR,m,L.ag.arr);else{SAL=SAL||new Map();for(const [x,v] of L.ag.sal)SAL.set(x,v)}}
+    for(const [m,Ls] of porMes){Ls.sort((a,b)=>b.it.data-a.it.data);const d=new Map();FAT.set(m,d);let dup=0,dupV=0;
+      for(const L of Ls)for(const [x,v] of L.ag.fat.get(m)){if(d.has(x)){dup++;dupV+=v;(L.dupDe=L.dupDe||{})[m]=(L.dupDe[m]||0)+v;continue}d.set(x,v)}
+      if(dup)dupF.set(m,{n:dup,v:dupV})}
     mVig=[...ARR.keys()].filter(m=>m.startsWith(ano+'-')).sort().pop()||'';
     for(const [k,L] of pick){const [t,m]=k.split('|');if(t!=='arr'||m!==mVig)continue;if(L.ag.maxd&&L.ag.maxd>ate)ate=L.ag.maxd;
       for(const [x,[d,v]] of L.ag.ult){const o=ULT.get(x);if(!o||d>o[0])ULT.set(x,[d,v]);else if(d===o[0])o[1]+=v}}
     const TIPO={fat:'Faturamento',arr:'Arrecadação',sal:'Saldo vencido'};
-    for(const L of lidos){const tg=tagDe(L.cls.tipo,L.it.path);log.push({arq:L.it.path,st:usados.has(L)?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(L.cls.tipo==='arr'&&tg?' '+tg:''),mes:L.cls.tipo==='arr'?L.mes:L.cls.tipo==='fat'?[...L.ag.fat.keys()].sort().join(', '):'',obs:usados.has(L)?L.n+' linhas das matrículas da base':'mesmo mês já lido em arquivo mais recente'})}
-    return {FAT,ARR,SAL,ULT,mVig,ate,log};
+    const brs=v=>'R$ '+(Math.round(v*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    for(const L of lidos){const tg=tagDe(L.cls.tipo,L.it.path);let tot=0;
+      if(L.cls.tipo==='fat')for(const mm of L.ag.fat.values())for(const v of mm.values())tot+=v;else if(L.cls.tipo==='arr')for(const v of L.ag.arr.values())tot+=v;
+      const dd=L.dupDe?Object.values(L.dupDe).reduce((a,b)=>a+b,0):0;
+      log.push({arq:L.it.path,st:usados.has(L)?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(L.cls.tipo==='arr'&&tg?' '+tg:''),mes:L.cls.tipo==='arr'?L.mes:L.cls.tipo==='fat'?[...L.ag.fat.keys()].sort().join(', '):'',tot,
+        obs:usados.has(L)?L.n+' linhas das matrículas da base'+(L.cls.tipo!=='sal'?' · '+brs(tot):'')+(dd?' · '+brs(dd)+' descartados (matrículas já lidas em arquivo mais recente do mesmo mês)':''):'mesmo mês já lido em arquivo mais recente'})}
+    return {FAT,ARR,SAL,ULT,mVig,ate,log,dupF};
   }
   /* aplica nas linhas da base (antes da classificação final) */
   function aplicar(rows,res,ano){
@@ -910,8 +922,10 @@ async function lerBrutos(cands,p,basePath){
   if(ap.mesesA.length)partes.push('arrecadação dos arquivos ('+faixa(ap.mesesA)+(res.ate?', até '+dbr(res.ate):'')+')');
   if(ap.mesesF.length)partes.push('faturamento dos arquivos ('+faixa(ap.mesesF)+')');
   if(res.SAL)partes.push('saldo vencido do arquivo de saldo de contas');
-  const grp=new Map();res.log.filter(x=>x.st==='ok').forEach(x=>{const k=x.arq.split(' / ')[0];const o=grp.get(k)||{n:0,t:x.tipo};o.n++;grp.set(k,o)});
-  const log=[...grp].map(([k,o])=>({arq:k,st:'ok',tipo:o.t,mes:o.n>1?o.n+' arquivos':''})).concat(res.log.filter(x=>x.st!=='ok'));
+  const brs=v=>'R$ '+(Math.round(v*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const grp=new Map();res.log.filter(x=>x.st==='ok').forEach(x=>{const k=x.arq.split(' / ')[0];const o=grp.get(k)||{n:0,t:x.tipo,tot:0,ms:new Set()};o.n++;o.tot+=x.tot||0;String(x.mes||'').split(', ').filter(Boolean).forEach(m=>o.ms.add(m));grp.set(k,o)});
+  const log=[...grp].map(([k,o])=>({arq:k,st:'ok',tipo:o.t,mes:(o.n>1?o.n+' arquivos · ':'')+faixa([...o.ms].sort())+(o.tot?' · '+brs(o.tot):'')})).concat(res.log.filter(x=>x.st!=='ok').map(x=>({...x,mes:x.obs})));
+  if(res.dupF&&res.dupF.size){const t=[...res.dupF].map(([m,o])=>MES3[+m.slice(5)-1]+': '+o.n+' matrículas ('+brs(o.v)+')').join(', ');partes.push('faturamento repetido descartado em '+t)}
   return {txt:partes.join(' · '),log,ate:res.ate};
 }
 /* tratativas (JSON tratativas_clientes) da pasta */
@@ -1064,7 +1078,7 @@ $('resps').onclick=e=>{const sb=e.target.closest('.stb');if(sb){const rp=sb.data
   const x=e.target.closest('[data-xls]');if(x){const k=x.dataset.xls,R=selRows(k);if(!R.length){toast('Nenhuma matrícula pendente nas ações marcadas: todas já foram acionadas.');return}xls(R,k+' - pendentes - '+[...selOf(k)].filter(a=>R.some(r=>r.ac===a)).join(', '))}};
 $('resps').addEventListener('change',e=>{const c=e.target.closest('.rc-ck');if(!c)return;const S=selOf(c.dataset.resp);c.checked?S.add(c.dataset.ac):S.delete(c.dataset.ac);renderResps(filtered())});
 $('kpis').addEventListener('keydown',e=>{if(e.target.id==='metaRec'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
-$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();const XS=new Set(metaExtra(filtered()).map(r=>r.m));openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês'+(XS.size?' · mais '+XS.size+' acionadas que pagaram no mês e saíram da cobrança (só o valor pago)':''),f:r=>AC_META.includes(r.ac)||XS.has(r.m),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
+$('kpis').onclick=e=>{if(e.target.closest('#metaRec')){const vi=mIx();const XS=new Set(metaExtra(filtered()).map(r=>r.m));openList({t:'Meta recuperável · '+MESES_L[vi],sub:'Cobrança direta e Análise interna · meta = saldo vencido + arrecadado no mês'+(XS.size?' · mais '+XS.size+' acionadas que pagaram no mês e saíram da cobrança (só o valor pago)':''),f:r=>naMeta(r)||XS.has(r.m),o:(a,b)=>(sv(b)+aM(b))-(sv(a)+aM(a)),lvl:'#1aa89a',chips:true});return}
   const b=e.target.closest('[data-card]');if(b)openList(b.dataset.card)};
 $('segCons').onclick=e=>{const b=e.target.closest('button');if(!b)return;fCons=b.dataset.v;setSeg('segCons','v',fCons);renderCons()};
 $('segConsV').onclick=e=>{const b=e.target.closest('button');if(!b)return;vCons=b.dataset.v;setSeg('segConsV','v',vCons);renderCons()};
