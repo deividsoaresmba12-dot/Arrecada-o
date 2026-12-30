@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.17.3** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.17.4** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -48,7 +48,7 @@ Abre vazio. Clique em **📂 Abrir pasta** e escolha a pasta com os arquivos (CS
 - **Acomp. de Arrecadação R1 e R4** (soltos ou em ZIP): arrecadação = soma de *Valor Pago* pelo mês do arquivo (nome do mês, `R4-1` = janeiro … `R4-11` = novembro; sem número = mês vigente). R1 e R4 são somados. Pagamento com vencimento em mês anterior conta como **recuperado**; os demais, **vigente**.
 - **Saldo de contas – Vencido** (Excel): débito em aberto (`Saldo_total`), juros e multa.
 
-Se o mesmo arquivo aparecer duas vezes (solto e dentro do ZIP), vale o mais recente.
+Cada subpasta conta como um grupo (ex.: `Fatura de ciclo (65)`, `(401 a 421)`, `(501 a 520)`) e os grupos são somados. Se o mesmo arquivo aparecer duas vezes na mesma pasta (solto e dentro do ZIP), vale o mais recente.
 
 No Chrome/Edge o painel **lembra a pasta** escolhida: nas próximas visitas abre sozinho com a última leitura e só relê os arquivos quando algo mudou (ao pedir acesso, escolha *Permitir em todas as visitas*). A leitura fica gravada no navegador e na própria pasta, em `painel_municipal_dados.json` — esse arquivo tem dados de clientes: não suba para o GitHub. O resumo **ver detalhes** mostra cada arquivo lido, o tipo, o mês e o que foi ignorado.
 

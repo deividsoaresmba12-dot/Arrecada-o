@@ -1271,6 +1271,7 @@ const PASTA=(()=>{
   const serial=v=>{v=String(v??'').trim();if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Date.UTC(1899,11,30)+(+v)*864e5);return `${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`;}if(/^\d{4}-\d{2}-\d{2}/.test(v)){const [y,m,dd]=v.slice(0,10).split('-');return `${dd}/${m}/${y}`;}return v;};
   const deU=s=>s.replace(/#U([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
   const base=n=>deU(String(n).split(/[\\/]/).pop());
+  const relDir=f=>{if(f.__rel!=null)return String(f.__rel).replace(/\/$/,'');const p=String(f.webkitRelativePath||'').split('/');return p.length>2?p.slice(1,-1).join('/'):'';};
   const fmtGB=b=>b>=1e9?(b/1e9).toLocaleString('pt-BR',{maximumFractionDigits:2})+' GB':(b/1e6).toLocaleString('pt-BR',{maximumFractionDigits:0})+' MB';
 
   /* ---- ZIP (central directory; dados lidos sob demanda com File.slice) ---- */
@@ -1396,6 +1397,7 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
       }else pend.push(f);
     }
     let cadRows=null, cadNome='';
+    {const nm=cads.filter(f=>/cadastr/i.test(semAcento(base(f.name))));if(nm.length&&nm.length<cads.length){cads.filter(f=>!nm.includes(f)).forEach(f=>log.push({arq:base(f.name),st:'ignorado',obs:'não é a Base Cadastral (as matrículas vêm só do arquivo Base Cadastral)'}));cads.splice(0,cads.length,...nm);}}
     if(cads.length){
       cadRows=[]; const vis=new Map(), nomes=[];
       for(const f of cads.sort((a,b)=>b.lastModified-a.lastModified)){
@@ -1421,8 +1423,8 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
         let ens; try{ens=await zipEntries(f);}catch(err){log.push({arq:base(f.name),st:'erro',obs:err.message});continue;}
         const us=ens.filter(e=>/\.(csv|txt|xlsx|xlsm|xls)$/i.test(e.name)&&!/^__MACOSX\//.test(e.name));
         if(!us.length)log.push({arq:base(f.name),st:'ignorado',obs:'ZIP sem CSV ou Excel dentro'});
-        us.forEach(e=>fila.push({f,en:e,nome:base(e.name),zip:base(f.name),path:base(f.name)+' / '+base(e.name),tam:e.usz,data:e.date}));
-      }else fila.push({f,nome:base(f.name),path:base(f.name),tam:memo.has(f)?0:f.size,data:f.lastModified});
+        us.forEach(e=>fila.push({f,en:e,nome:base(e.name),zip:base(f.name),path:base(f.name)+' / '+base(e.name),dir:relDir(f),tam:e.usz,data:e.date}));
+      }else fila.push({f,nome:base(f.name),path:base(f.name),dir:relDir(f),tam:memo.has(f)?0:f.size,data:f.lastModified});
     }
     const TOT=fila.reduce((s,x)=>s+x.tam,0)||1; let feito=0;
     // 3) lê e agrega por arquivo
@@ -1459,7 +1461,7 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
     // 4) resolve duplicados (mesmo tipo e mês: vale o arquivo mais recente)
     const pick=new Map(); const chave=(t,m)=>t+'|'+m;
     for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];
-      for(const m of ms){const k=chave(L.cls.tipo,m)+'|'+tagDe(L.cls.tipo,L.it.path),o=pick.get(k);if(!o||L.it.data>o.it.data||(L.it.data===o.it.data&&L.it.tam>o.it.tam))pick.set(k,L);}}
+      for(const m of ms){const k=chave(L.cls.tipo,m)+'|'+tagDe(L.cls.tipo,L.it.path)+'|'+(L.cls.tipo==='sal'?'':L.it.dir),o=pick.get(k);const sc=x=>x.cls.tipo==='sal'&&/saldo/i.test(x.it.nome)?1:0;if(!o||sc(L)>sc(o)||(sc(L)===sc(o)&&(L.it.data>o.it.data||(L.it.data===o.it.data&&L.it.tam>o.it.tam))))pick.set(k,L);}}
     const FAT=new Map(),FT=new Map(),ARR=new Map(),REC=new Map(),INF=new Map(); let temRec=false; let SAL=null, salNome='';
     const soma=(dst,m,src)=>{const d=dst.get(m)||new Map();dst.set(m,d);for(const [k,v] of src)d.set(k,(d.get(k)||0)+v);};
     const sals=[];
@@ -1467,9 +1469,9 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
     for(const L of lidos)for(const [k,o] of L.ag.inf){const p=INF.get(k);if(!p||p.mk<=o.mk)INF.set(k,o);}
     if(sals.length){SAL=new Map();sals.forEach(L=>{for(const [k,v] of L.ag.sal)SAL.set(k,v);});salNome=sals.map(L=>L.it.nome).join(' + ');}
     const TIPO={fat:'Faturamento',arr:'Arrecadação',sal:'Saldo de contas'};
-    for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];const tg=tagDe(L.cls.tipo,L.it.path);const usados=ms.filter(m=>pick.get(chave(L.cls.tipo,m)+'|'+tg)===L);
+    for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];const tg=tagDe(L.cls.tipo,L.it.path);const usados=ms.filter(m=>pick.get(chave(L.cls.tipo,m)+'|'+tg+'|'+(L.cls.tipo==='sal'?'':L.it.dir))===L);
       const rot=m=>m==='saldo'?'':mesLbl(`${MABR[+m.slice(5)-1]}/${m.slice(2,4)}`);
-      log.push({arq:L.it.nome,zip:L.it.zip,st:usados.length?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(tg?` (${tg})`:''),mes:ms.map(rot).filter(Boolean).join(', '),obs:usados.length?`${N(L.n)} linhas das matrículas do cadastro${L.ag.fora?` (${N(L.ag.fora)} com referência de outro mês, contadas no ciclo do arquivo)`:''}`:'mesmo mês e grupo já lido em arquivo mais recente'});}
+      log.push({arq:L.it.nome,zip:L.it.zip,st:usados.length?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(tg?` (${tg})`:'')+(L.it.dir&&L.cls.tipo!=='sal'?` · pasta ${L.it.dir}`:''),mes:ms.map(rot).filter(Boolean).join(', '),obs:usados.length?`${N(L.n)} linhas das matrículas do cadastro${L.ag.fora?` (${N(L.ag.fora)} com referência de outro mês, contadas no ciclo do arquivo)`:''}`:'mesmo mês e grupo já lido em arquivo mais recente'});}
     // 5) monta a base no formato do painel
     const meses=[...new Set([...FAT.keys(),...ARR.keys()])].sort();
     if(!meses.length)throw new Error('Não encontrei arquivos de faturamento nem de arrecadação na pasta.');
@@ -1530,8 +1532,8 @@ const MEM=(()=>{
   const put=async(k,v)=>{try{const d=await idb();await new Promise(ok=>{const t=d.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=ok;t.onerror=ok;});}catch(e){}};
   const del=async k=>{try{const d=await idb();await new Promise(ok=>{const t=d.transaction(ST,'readwrite');t.objectStore(ST).delete(k);t.oncomplete=ok;t.onerror=ok;});}catch(e){}};
   const temFS='showDirectoryPicker' in window;
-  async function listar(dir,pre=''){const out=[];for await(const [nome,h] of dir.entries()){if(h.kind==='directory'){if(!/^\./.test(nome))out.push(...await listar(h,pre+nome+'/'));}else if(/\.(csv|txt|xlsx|xlsm|xls|zip)$/i.test(nome)&&!/^~\$/.test(nome)){const f=await h.getFile();out.push(f);}}return out;}
-  const assinatura=fs=>fs.map(f=>`${f.name}|${f.size}|${f.lastModified}`).sort().join('\n');
+  async function listar(dir,pre=''){const out=[];for await(const [nome,h] of dir.entries()){if(h.kind==='directory'){if(!/^\./.test(nome))out.push(...await listar(h,pre+nome+'/'));}else if(/\.(csv|txt|xlsx|xlsm|xls|zip)$/i.test(nome)&&!/^~\$/.test(nome)){const f=await h.getFile();try{f.__rel=pre;}catch(e){}out.push(f);}}return out;}
+  const assinatura=fs=>fs.map(f=>`${f.__rel||''}${f.name}|${f.size}|${f.lastModified}`).sort().join('\n');
   async function permissao(h,pedir){const o={mode:'readwrite'};try{if((await h.queryPermission(o))==='granted')return true;if(pedir&&(await h.requestPermission(o))==='granted')return true;}catch(e){}
     try{const r={mode:'read'};if((await h.queryPermission(r))==='granted')return true;if(pedir&&(await h.requestPermission(r))==='granted')return true;}catch(e){}return false;}
   async function gravar(res,sig,h){

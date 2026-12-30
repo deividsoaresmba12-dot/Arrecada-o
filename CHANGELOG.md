@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.17.4 — 30/12/2026
+
+- Leste - Público Municipal: cada **subpasta** é um grupo próprio. As pastas `Fatura de ciclo (65)`, `(401 a 421)` e `(501 a 520)` têm arquivos com o mesmo nome (`Fatura de ciclo 2026.zip`, `Fatura de ciclo 12-2026.csv`) e antes só um grupo era lido por mês; agora os grupos são **somados** e só se descarta o arquivo repetido dentro da mesma pasta (solto x ZIP). O "ver detalhes" mostra a pasta de cada arquivo.
+- As matrículas vêm **só do arquivo Base Cadastral**: outras planilhas com NUM_LIGACAO (ex.: a base do GC 10k na subpasta do Leste) são ignoradas. O débito em aberto usa o arquivo cujo nome tem **Saldo**.
+
 ## 2.17.3 — 30/12/2026
 
 - Leste - Público Municipal: cada arquivo de **Fatura de ciclo** conta no **mês do ciclo do nome do arquivo** (`Fatura de ciclo MM-AAAA`). Antes, linhas com referência de outro mês dentro de um arquivo mais novo (ex.: a fatura de dezembro com contas refaturadas de meses anteriores) podiam tomar o lugar do faturamento inteiro daqueles meses, deixando Jan–Nov quase zerados. O resumo "ver detalhes" avisa quantas linhas tinham referência de outro mês.
