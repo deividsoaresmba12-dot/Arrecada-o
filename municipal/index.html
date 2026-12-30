@@ -463,6 +463,7 @@ body.vazio #btnSalvarHtml,body.vazio #btnXls,body.vazio #btnBase{display:none}
     <div class="ms" id="msAno"></div>
     <div class="ms" id="msMes"></div>
     <div class="ms" id="msCid"></div>
+    <div class="ms" id="msUt"></div>
     <div class="ms" id="msFa"></div>
     <label class="busca"><span>Busca</span><input id="fBusca" placeholder="Matrícula ou cliente" autocomplete="off"></label>
     <button class="btn" id="btnReset" type="button">Limpar filtros</button>
@@ -597,7 +598,7 @@ const ICON_DL='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" strok
 
 /* ---------- estado ---------- */
 let DATA=[], MONTHS=[], MES=[], REF=-1, PARCIAL=false, META={...META_BASE,published:true};
-const SEL={ano:new Set(),mes:new Set(),cid:new Set(),sit:new Set(),tf:new Set(),fa:new Set()};
+const SEL={ano:new Set(),mes:new Set(),cid:new Set(),sit:new Set(),tf:new Set(),fa:new Set(),ut:new Set()};
 let IDX=[]; // índices de meses ativos no filtro
 const PRIOS=['CRÍTICA','ALTA','MÉDIA','REGULAR'];
 const LIM={c:50000,a:20000,m:5000};
@@ -633,7 +634,7 @@ function carregar(base,meta){
   const nf=i=>i<0?0:DATA.filter(d=>d.f[i]).length;
   PARCIAL=REF>0&&nf(REF)<.8*nf(REF-1);
   META=meta;
-  anoPadrao(); SEL.cid.clear(); SEL.sit.clear(); SEL.tf.clear(); SEL.fa.clear(); $('fBusca').value='';
+  anoPadrao(); SEL.cid.clear(); SEL.sit.clear(); SEL.tf.clear(); SEL.fa.clear();SEL.ut.clear(); $('fBusca').value='';
   $('refMes').textContent=REF>=0?MES[REF].toUpperCase():'—';
   status(); montarFiltros(); render();
   document.body.classList.toggle('vazio',!DATA.length);
@@ -664,6 +665,7 @@ function passa(d,ign){
   if(SEL.sit.size&&!SEL.sit.has(d.st))return false;
   if(SEL.tf.size&&!SEL.tf.has(d.tf))return false;
   if(SEL.fa.size&&!SEL.fa.has(d.fa||'(sem agrupamento)'))return false;
+  if(SEL.ut.size&&!SEL.ut.has(d.u||'(sem utilização)'))return false;
   const q=semAcento($('fBusca').value.trim().toLowerCase());
   if(q&&!(d.m.includes(q)||semAcento(d.n.toLowerCase()).includes(q)||semAcento((d.fa||'').toLowerCase()).includes(q)))return false;
   return true;
@@ -708,6 +710,7 @@ function montarFiltros(){
   msMontar('msAno','Ano',Object.keys(ca).sort().reverse().map(a=>({v:a,l:a})),SEL.ano,false,()=>{SEL.mes=new Set(MONTHS.map((_,i)=>i).filter(i=>!SEL.ano.size||SEL.ano.has(anoDe(i))));montarMeses();render();});
   montarMeses();
   const cc=contar('c'); msMontar('msCid','Cidade',Object.keys(cc).sort((a,b)=>cc[b]-cc[a]).map(c=>({v:c,l:cidN(c),n:cc[c]})),SEL.cid,false);
+  {const cu={};DATA.forEach(d=>{const k=d.u||'(sem utilização)';cu[k]=(cu[k]||0)+1;}); if(Object.keys(cu).length>1)msMontar('msUt','Utilização',Object.keys(cu).sort((a,b)=>cu[b]-cu[a]).map(c=>({v:c,l:c,n:cu[c]})),SEL.ut,false); else $('msUt').innerHTML='';}
   const cf={};DATA.forEach(d=>{const k=d.fa||'(sem agrupamento)';cf[k]=(cf[k]||0)+1;}); if(Object.keys(cf).length>1)msMontar('msFa','Agrupamento',Object.keys(cf).sort((a,b)=>cf[b]-cf[a]).map(c=>({v:c,l:c,n:cf[c]})),SEL.fa,false); else $('msFa').innerHTML='';
 }
 function atualizaTxt(){Object.values(MS).forEach(m=>m.txt());}
@@ -724,6 +727,7 @@ function render(){
   if(SEL.sit.size)af.push(`Situação <b>${[...SEL.sit].join(', ')}</b>`);
   if(SEL.tf.size)af.push(`Faturamento <b>${[...SEL.tf].join(', ')}</b>`);
   if(SEL.fa.size)af.push(`Agrupamento <b>${esc([...SEL.fa].join(', '))}</b>`);
+  if(SEL.ut.size)af.push(`Utilização <b>${esc([...SEL.ut].join(', '))}</b>`);
   if($('fBusca').value.trim())af.push(`Busca <b>${esc($('fBusca').value.trim())}</b>`);
   $('activeFilter').innerHTML=af.length?'Filtro: '+af.join(' · '):`Sem filtros · ${N(rows.length)} matrículas · ${esc(periodo())}`;
   kpis(rows); tabDia(); cidades(); charts(rows); tabCid(rows); tabFa(rows); tabHm(rows); prio(rows); tabTop(rows); resumo(rows); gaps(rows);
@@ -1191,7 +1195,7 @@ function exportar(rows,nome,btn){
   if(!window.XLSX){toast('O gerador de Excel não carregou. Recarregue a página.');return;}
   if(!rows.length){toast('Nenhuma matrícula para baixar com o filtro atual.');return;}
   const C=d=>CALC.get(d);
-  const cols=[['Matrícula',d=>d.m,null,12],['Cliente',d=>d.n,null,44],['Cidade',d=>cidN(d.c),null,14],['Agrupamento (fatura)',d=>d.fa||'',null,40],['Medidor',d=>d.h,null,14],['Tipo de ligação',d=>d.tl,null,14],['Tipo de faturamento',d=>d.tf,null,14],['Situação',d=>d.st,null,12],['Faturamento do ciclo',d=>d.fc||'',null,22],
+  const cols=[['Matrícula',d=>d.m,null,12],['Cliente',d=>d.n,null,44],['Cidade',d=>cidN(d.c),null,14],['Agrupamento (fatura)',d=>d.fa||'',null,40],['Utilização',d=>d.u||'',null,26],['Medidor',d=>d.h,null,14],['Tipo de ligação',d=>d.tl,null,14],['Tipo de faturamento',d=>d.tf,null,14],['Situação',d=>d.st,null,12],['Faturamento do ciclo',d=>d.fc||'',null,22],
     ['Prioridade',d=>C(d).pr,null,11],[`Faturado ${periodo()}`,d=>C(d).F,'#,##0.00',16],[`Arrecadado ${periodo()}`,d=>C(d).A,'#,##0.00',16],['% arrecadado',d=>C(d).pct,'0.0%',12],['Fat. – arrec.',d=>C(d).sa,'#,##0.00',14],
     ['Débito em aberto (valor ajustado)',d=>d.aj,'#,##0.00',16],['Juros',d=>d.j,'#,##0.00',11],['Multa',d=>d.mu,'#,##0.00',11],['Sem arrecadação 3 meses',d=>C(d).sem3?'Sim':'Não',null,12],['Último mês com arrecadação',d=>C(d).ult>=0?MES[C(d).ult]:'',null,12],
     ...IDX.map(i=>[`Fat ${MES[i]}`,d=>d.f[i]||null,'#,##0.00',11]),...IDX.map(i=>[`Arr ${MES[i]}`,d=>d.a[i]||null,'#,##0.00',11])];
@@ -1255,7 +1259,7 @@ $('inFile').onchange=async e=>{
   }catch(err){msg.className='msg err';msg.textContent='Não foi possível ler a planilha: '+(err.message||err);}
 };
 $('btnBase').onclick=()=>{$('srcMsg').hidden=true;carregar(BASE,{...META_BASE,published:true});};
-$('btnReset').onclick=()=>{anoPadrao();SEL.cid.clear();SEL.sit.clear();SEL.tf.clear();SEL.fa.clear();$('fBusca').value='';montarFiltros();render();};
+$('btnReset').onclick=()=>{anoPadrao();SEL.cid.clear();SEL.sit.clear();SEL.tf.clear();SEL.fa.clear();SEL.ut.clear();$('fBusca').value='';montarFiltros();render();};
 let buscaT=0; $('fBusca').addEventListener('input',()=>{clearTimeout(buscaT);buscaT=setTimeout(render,200);});
 
 /* ---------- leitura de pasta (Faturas, Arrecadação, Saldo, Cadastro; CSV, Excel e ZIP) ---------- */
@@ -1397,11 +1401,11 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
       for(const f of cads.sort((a,b)=>b.lastModified-a.lastModified)){
         const {m,hi,cls}=memo.get(f),h=m[hi].map(x=>String(x).trim());
         const ix=re=>h.findIndex(x=>re.test(norm(x))), z=v=>{v=String(v??'').trim();return v==='0'?'':v;}, nc=c=>semAcento(String(c??'')).toUpperCase().replace(/\s+/g,' ').trim();
-        const iN=ix(/^(nom_cliente|nome cliente|nome do cliente|cliente|nome)$/),iC=ix(/^(cidade|municipio|nome da localidade|localidade)$/),iFa=ix(/^(faturao|agrupamento)$/),iH=ix(/^(num_medidor|medidor|hidrometro)$/),iTl=ix(/^tipo_ligacao$/),iTf=ix(/^tipo_faturamento$/),iSt=ix(/^(sit_lig|situacao|situacao ligacao)$/);
+        const iN=ix(/^(nom_cliente|nome cliente|nome do cliente|cliente|nome)$/),iC=ix(/^(cidade|municipio|nome da localidade|localidade)$/),iFa=ix(/^(faturao|agrupamento)$/),iU=ix(/^(utilizacao|categoria)$/),iH=ix(/^(num_medidor|medidor|hidrometro)$/),iTl=ix(/^tipo_ligacao$/),iTf=ix(/^tipo_faturamento$/),iSt=ix(/^(sit_lig|situacao|situacao ligacao)$/);
         let n=0;
         for(let r=hi+1;r<m.length;r++){const x=m[r]; const k=+String(x?.[cls.iK]??'').replace(/\D/g,''); if(!k)continue; n++;
-          const novo=({m:String(k),n:iN<0?'':String(x[iN]??'').trim(),fa:iFa<0?'':(v=>/^sem agrupamento$/i.test(v)?'':v)(z(x[iFa])),c:iC<0?'':nc(x[iC]),h:iH<0?'':z(x[iH]),tl:iTl<0?'':z(x[iTl]),tf:iTf<0?'':z(x[iTf]),st:iSt<0?'':(z(x[iSt]).replace(/^[A-Z]-/,'')),cad:base(f.name)});
-          if(vis.has(k)){const o=vis.get(k);for(const q of ['n','fa','c','h','tl','tf','st'])if(!o[q]&&novo[q])o[q]=novo[q];o.cad+=' + '+novo.cad;}else{vis.set(k,novo);cadRows.push(novo);}}
+          const novo=({m:String(k),u:iU<0?'':semAcento(String(x[iU]??'').trim()).toUpperCase().replace(/\s+/g,' '),n:iN<0?'':String(x[iN]??'').trim(),fa:iFa<0?'':(v=>/^sem agrupamento$/i.test(v)?'':v)(z(x[iFa])),c:iC<0?'':nc(x[iC]),h:iH<0?'':z(x[iH]),tl:iTl<0?'':z(x[iTl]),tf:iTf<0?'':z(x[iTf]),st:iSt<0?'':(z(x[iSt]).replace(/^[A-Z]-/,'')),cad:base(f.name)});
+          if(vis.has(k)){const o=vis.get(k);for(const q of ['n','fa','c','h','tl','tf','st','u'])if(!o[q]&&novo[q])o[q]=novo[q];o.cad+=' + '+novo.cad;}else{vis.set(k,novo);cadRows.push(novo);}}
         nomes.push(base(f.name)); log.push({arq:base(f.name),st:'ok',tipo:'Cadastro de matrículas',obs:`${N(n)} matrículas`});
       }
       cadNome=nomes.join(' + ');

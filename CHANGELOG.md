@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.2 — 30/12/2026
+
+- Leste - Público Municipal: novo filtro **Utilização** (coluna `UTILIZACAO` da Base Cadastral: Público Municipal, Público Estadual, Hospitais e Clínicas, Comercial…), com a quantidade de matrículas de cada uma. Todos os indicadores, gráficos, caixas de cidade, entradas do dia e a meta seguem o filtro; a coluna também vai no Excel.
+
 ## 2.17.1 — 29/12/2026
 
 - Leste: meta recuperável de **dezembro/2026 fixada em R$ 1,82 mi** (vale para a visão sem filtro de responsável ou macro cluster; com filtro, a meta é a soma das matrículas filtradas). A caixa mostra "meta fixada em …".
