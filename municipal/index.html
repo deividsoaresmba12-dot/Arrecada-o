@@ -1525,6 +1525,8 @@ async function abrirPasta(files,nomePasta,depois){
   finally{$('btnPasta').disabled=false;$('btnArquivo').disabled=false;}
 }
 /* ---------- pasta gravada: lembra a pasta, abre sozinho e guarda o último resultado ---------- */
+// versão da leitura: ao mudar, a pasta é relida mesmo sem arquivos novos
+const LEITOR_V='2.17.5';
 const MEM=(()=>{
   const DB='painel-municipal', ST='kv', CACHE='painel_municipal_dados.json';
   const idb=()=>new Promise((ok,er)=>{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore(ST);q.onsuccess=()=>ok(q.result);q.onerror=()=>er(q.error);});
@@ -1537,12 +1539,12 @@ const MEM=(()=>{
   async function permissao(h,pedir){const o={mode:'readwrite'};try{if((await h.queryPermission(o))==='granted')return true;if(pedir&&(await h.requestPermission(o))==='granted')return true;}catch(e){}
     try{const r={mode:'read'};if((await h.queryPermission(r))==='granted')return true;if(pedir&&(await h.requestPermission(r))==='granted')return true;}catch(e){}return false;}
   async function gravar(res,sig,h){
-    const reg={v:1,sig,salvoEm:new Date().toISOString(),pasta:res.pasta,ate:res.ate||'',base:res.base,log:res.log,av:res.av};
+    const reg={v:1,lv:LEITOR_V,sig,salvoEm:new Date().toISOString(),pasta:res.pasta,ate:res.ate||'',base:res.base,log:res.log,av:res.av};
     await put('ultimo',reg);
     if(h){try{if((await h.queryPermission({mode:'readwrite'}))==='granted'){const fh=await h.getFileHandle(CACHE,{create:true});const w=await fh.createWritable();await w.write(JSON.stringify(reg));await w.close();reg.json=true;}}catch(e){}}
     return reg;
   }
-  async function lerJSON(h,sig){try{const fh=await h.getFileHandle(CACHE);const t=await (await fh.getFile()).text();const reg=JSON.parse(t);if(reg&&reg.v===1&&reg.base&&(!sig||reg.sig===sig))return reg;}catch(e){}return null;}
+  async function lerJSON(h,sig){try{const fh=await h.getFileHandle(CACHE);const t=await (await fh.getFile()).text();const reg=JSON.parse(t);if(reg&&reg.v===1&&reg.lv===LEITOR_V&&reg.base&&(!sig||reg.sig===sig))return reg;}catch(e){}return null;}
   function mostrar(reg,origem){
     PASTA_RES={log:reg.log||[],av:reg.av||[]};
     carregar(reg.base,{file:'Pasta: '+reg.pasta,origem,quando:dtBR(new Date(reg.salvoEm)),published:false,ate:reg.ate});
@@ -1555,7 +1557,7 @@ const MEM=(()=>{
     const msg=$('srcMsg');msg.hidden=false;msg.className='msg';msg.innerHTML=`<b>Conferindo a pasta ${esc(h.name)}…</b>`;
     let fs;try{fs=await listar(h);}catch(e){msg.className='msg err';msg.textContent='Não consegui abrir a pasta gravada ('+(e.message||e)+'). Clique em 📂 Abrir pasta para escolher de novo.';return false;}
     const sig=assinatura(fs), ult=await get('ultimo');
-    if(!forcar&&ult&&ult.sig===sig){mostrar(ult,'nada mudou na pasta desde a última leitura');botao(h);return true;}
+    if(!forcar&&ult&&ult.sig===sig&&ult.lv===LEITOR_V){mostrar(ult,'nada mudou na pasta desde a última leitura');botao(h);return true;}
     if(!forcar){const j=await lerJSON(h,sig);if(j){await put('ultimo',j);mostrar(j,'dados gravados na pasta (arquivo '+CACHE+')');botao(h);return true;}}
     await abrirPasta(fs,h.name,async res=>{const reg=await gravar(res,sig,h);$('srcMsg').insertAdjacentHTML('beforeend',`<div class="mut" style="margin-top:4px">Gravado neste navegador${reg.json?` e na pasta (${CACHE})`:''}. Na próxima vez o painel abre sozinho.</div>`);});
     botao(h);return true;

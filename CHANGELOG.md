@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.5 — 30/12/2026
+
+- Leste - Público Municipal: a leitura gravada (navegador e `painel_municipal_dados.json`) leva a versão do leitor. Quando o painel é atualizado, ele **relê a pasta sozinho** em vez de mostrar o resultado gravado pela versão anterior (que ainda não somava os grupos de fatura das subpastas).
+
 ## 2.17.4 — 30/12/2026
 
 - Leste - Público Municipal: cada **subpasta** é um grupo próprio. As pastas `Fatura de ciclo (65)`, `(401 a 421)` e `(501 a 520)` têm arquivos com o mesmo nome (`Fatura de ciclo 2026.zip`, `Fatura de ciclo 12-2026.csv`) e antes só um grupo era lido por mês; agora os grupos são **somados** e só se descarta o arquivo repetido dentro da mesma pasta (solto x ZIP). O "ver detalhes" mostra a pasta de cada arquivo.
