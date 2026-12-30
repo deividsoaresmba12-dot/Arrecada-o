@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.3 — 30/12/2026
+
+- Leste - Público Municipal: cada arquivo de **Fatura de ciclo** conta no **mês do ciclo do nome do arquivo** (`Fatura de ciclo MM-AAAA`). Antes, linhas com referência de outro mês dentro de um arquivo mais novo (ex.: a fatura de dezembro com contas refaturadas de meses anteriores) podiam tomar o lugar do faturamento inteiro daqueles meses, deixando Jan–Nov quase zerados. O resumo "ver detalhes" avisa quantas linhas tinham referência de outro mês.
+
 ## 2.17.2 — 30/12/2026
 
 - Leste - Público Municipal: novo filtro **Utilização** (coluna `UTILIZACAO` da Base Cadastral: Público Municipal, Público Estadual, Hospitais e Clínicas, Comercial…), com a quantidade de matrículas de cada uma. Todos os indicadores, gráficos, caixas de cidade, entradas do dia e a meta seguem o filtro; a coluna também vai no Excel.

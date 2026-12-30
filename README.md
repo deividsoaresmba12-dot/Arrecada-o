@@ -11,7 +11,7 @@ Página de introdução com dois painéis de faturamento, arrecadação e cobran
 
 **Os painéis abrem vazios.** Não há nenhum dado no repositório. As informações aparecem só depois que você conecta uma pasta do seu computador com a planilha. Tudo é processado **no seu navegador**: nenhum dado é enviado para servidor, e nenhum dado é salvo no navegador. O painel guarda apenas a referência da última pasta conectada, sem o conteúdo, para facilitar a próxima abertura; o botão **Desconectar** apaga essa referência.
 
-Versão atual: **2.17.2** (ver [CHANGELOG](CHANGELOG.md)).
+Versão atual: **2.17.3** (ver [CHANGELOG](CHANGELOG.md)).
 
 ## Como usar
 
@@ -44,7 +44,7 @@ Na página de introdução, clique em **Baixar painel com números (HTML)**, esc
 Abre vazio. Clique em **📂 Abrir pasta** e escolha a pasta com os arquivos (CSV, Excel ou ZIP com os meses passados; subpastas também são lidas):
 
 - **Base Cadastral** (Excel com `NUM_LIGACAO`, `CIDADE`, `FATURAO`, `UTILIZACAO`): define as matrículas; a utilização vira o filtro **Utilização**. Arquivos com "Lest" no nome são ignorados.
-- **Fatura de ciclo** (por mês, soltos ou em ZIP): faturamento = soma de *Valor Parcela* pelo mês da *Referência de Leitura*. Arquivos do **grupo 76** / **(ciclo 76)** são somados aos demais.
+- **Fatura de ciclo** (por mês, soltos ou em ZIP): faturamento = soma de *Valor Parcela* no mês do ciclo do nome do arquivo (`MM-AAAA`; sem mês no nome, vale a *Referência de Leitura*). Arquivos do **grupo 76** / **(ciclo 76)** são somados aos demais.
 - **Acomp. de Arrecadação R1 e R4** (soltos ou em ZIP): arrecadação = soma de *Valor Pago* pelo mês do arquivo (nome do mês, `R4-1` = janeiro … `R4-11` = novembro; sem número = mês vigente). R1 e R4 são somados. Pagamento com vencimento em mês anterior conta como **recuperado**; os demais, **vigente**.
 - **Saldo de contas – Vencido** (Excel): débito em aberto (`Saldo_total`), juros e multa.
 

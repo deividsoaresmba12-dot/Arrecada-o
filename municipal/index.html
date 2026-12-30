@@ -1431,7 +1431,7 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
       const ag={fat:new Map(),ft:new Map(),arr:new Map(),rec:new Map(),dia:new Map(),dp:new Map(),sal:new Map(),inf:new Map()}; let cls=null, n=0, ini=feito;
       const onBytes=b=>{feito+=b;onProg(feito/TOT,it.nome,feito,TOT);};
       const onRow=(f,h,c,k)=>{ if(!f){cls=c;return;}
-        if(c.tipo==='fat'){let mk=null;const rf=c.iRef>=0?serial(f[c.iRef]).match(/(\d{1,2})\/(\d{4})/):null;if(rf)mk=ym(rf[2],+rf[1]);else{const fm=it.nome.match(/(\d{1,2})[-_.](\d{4})/);if(fm)mk=ym(fm[2],+fm[1]);}if(!mk)return;
+        if(c.tipo==='fat'){let mk=null;const fm=it.nome.match(/(?:^|[^0-9])(\d{1,2})[-_.](20\d{2})(?![0-9])/);const rf=c.iRef>=0?serial(f[c.iRef]).match(/(\d{1,2})\/(\d{4})/):null;if(fm&&+fm[1]>=1&&+fm[1]<=12){mk=ym(fm[2],+fm[1]);if(rf&&ym(rf[2],+rf[1])!==mk)ag.fora=(ag.fora||0)+1;}else if(rf)mk=ym(rf[2],+rf[1]);if(!mk)return;
           const mm=ag.fat.get(mk)||new Map();ag.fat.set(mk,mm);mm.set(k,(mm.get(k)||0)+numBRs(f[c.iV]));if(c.iFt>=0){const t=ag.ft.get(mk)||new Map();ag.ft.set(mk,t);t.set(k,String(f[c.iFt]).trim());}const o=ag.inf.get(k);if(!o||o.mk<=mk)ag.inf.set(k,{mk,n:c.iNm>=0?String(f[c.iNm]).trim():'',c:c.iLoc>=0?String(f[c.iLoc]).trim():'',st:c.iSl>=0?String(f[c.iSl]).trim().replace(/^[A-Z]-/,''):''});}
         else if(c.tipo==='arr'){const vp=numBRs(f[c.iV]);ag.arr.set(k,(ag.arr.get(k)||0)+vp);const d=c.iDp>=0?serial(f[c.iDp]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/):null;const ve=c.iVen>=0?serial(f[c.iVen]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/):null;if(d&&ve&&(+ve[3]*12+ +ve[2])<(+d[3]*12+ +d[2]))ag.rec.set(k,(ag.rec.get(k)||0)+vp);if(d){const key=ym(d[3],+d[2]);ag.dp.set(key,(ag.dp.get(key)||0)+1);const n8=d[3]+d[2].padStart(2,'0')+d[1].padStart(2,'0');if(!ag.maxd||n8>ag.maxd)ag.maxd=n8;const dk=`${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}`,isR=!!(ve&&(+ve[3]*12+ +ve[2])<(+d[3]*12+ +d[2]));const mm=ag.dia.get(k)||{};ag.dia.set(k,mm);const o=mm[dk]||(mm[dk]=[0,0]);o[0]+=vp;if(isR)o[1]+=vp;}}
         else if(c.tipo==='sal'){ag.sal.set(k,{aj:numBRs(f[c.iS]),j:c.iJ>=0?numBRs(f[c.iJ]):0,mu:c.iMu>=0?numBRs(f[c.iMu]):0,q:c.iQ>=0?numBRs(f[c.iQ]):0});}
@@ -1469,7 +1469,7 @@ if(c){ok=true;memo.set(f,{m,hi:i,cls:c});if(c.tipo==='cad')cads.push(f);else pen
     const TIPO={fat:'Faturamento',arr:'Arrecadação',sal:'Saldo de contas'};
     for(const L of lidos){const ms=L.cls.tipo==='fat'?[...L.ag.fat.keys()]:L.cls.tipo==='arr'?[L.mes]:['saldo'];const tg=tagDe(L.cls.tipo,L.it.path);const usados=ms.filter(m=>pick.get(chave(L.cls.tipo,m)+'|'+tg)===L);
       const rot=m=>m==='saldo'?'':mesLbl(`${MABR[+m.slice(5)-1]}/${m.slice(2,4)}`);
-      log.push({arq:L.it.nome,zip:L.it.zip,st:usados.length?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(tg?` (${tg})`:''),mes:ms.map(rot).filter(Boolean).join(', '),obs:usados.length?`${N(L.n)} linhas das matrículas do cadastro`:'mesmo mês já lido em arquivo mais recente'});}
+      log.push({arq:L.it.nome,zip:L.it.zip,st:usados.length?'ok':'ignorado',tipo:TIPO[L.cls.tipo]+(tg?` (${tg})`:''),mes:ms.map(rot).filter(Boolean).join(', '),obs:usados.length?`${N(L.n)} linhas das matrículas do cadastro${L.ag.fora?` (${N(L.ag.fora)} com referência de outro mês, contadas no ciclo do arquivo)`:''}`:'mesmo mês e grupo já lido em arquivo mais recente'});}
     // 5) monta a base no formato do painel
     const meses=[...new Set([...FAT.keys(),...ARR.keys()])].sort();
     if(!meses.length)throw new Error('Não encontrei arquivos de faturamento nem de arrecadação na pasta.');
