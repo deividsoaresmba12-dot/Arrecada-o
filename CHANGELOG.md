@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.18.0 — 31/12/2026
+
+- Leste: botão **Apresentação (PowerPoint)**, que baixa 1 slide no modelo "Intensificação acionamento Top GC" com os números do filtro atual: arrecadado x faturado acumulado, meta recuperável, os 4 cards do mês, funil dos acionamentos (acionadas, com retorno, pagaram no mês, previsões não pagas), quadro por responsável, retorno, previsões não cumpridas, resumo executivo e próximo passo. As notas do slide trazem os valores exatos. A biblioteca PptxGenJS é carregada do jsDelivr só ao clicar.
+
 ## 2.17.5 — 30/12/2026
 
 - Leste - Público Municipal: a leitura gravada (navegador e `painel_municipal_dados.json`) leva a versão do leitor. Quando o painel é atualizado, ele **relê a pasta sozinho** em vez de mostrar o resultado gravado pela versão anterior (que ainda não somava os grupos de fatura das subpastas).

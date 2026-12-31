@@ -99,9 +99,9 @@ const mregDe=r=>{const it=MREG[META.ref];return it&&it[r.m]};
 const vigente=()=>mIx()===nMes()-1;
 const inMeta=r=>vigente()&&MREG[META.ref]&&Object.keys(MREG[META.ref]).length?!!mregDe(r):naMeta(r);
 const metaExtra=L=>L.filter(r=>!inMeta(r)&&aM(r)>0.01&&ACION[r.m]&&ACION[r.m].da);
-function metaRec(L){
+function metaCalc(L){
   mregAtualizar();
-  const R=L.filter(inMeta);if(!R.length)return '';
+  const R=L.filter(inMeta);if(!R.length)return null;
   const fixa=vigente()&&!!MREG[META.ref]&&R.some(mregDe);
   const X=metaExtra(L),recX=sum(X,aM);
   const semFiltro=L.length===ROWS.length,mt=vigente()&&semFiltro?META_TOTAL_FIXA[META.ref]:0;
@@ -109,6 +109,11 @@ function metaRec(L){
   const sairam=R.filter(r=>!AC_META.includes(r.ac)).length;
   const up=ultPag(),vi=mIx(),y=META.ref.slice(2,4);
   const ate=mSel<0&&up&&up.slice(0,7)===META.ref?'até '+up.slice(8,10)+'/'+up.slice(5,7):'';
+  return {R,fixa,X,recX,mt,rec,meta,p,falta,pagos,sairam,up,vi,y,ate};
+}
+function metaRec(L){
+  const c=metaCalc(L);if(!c)return '';
+  const {R,fixa,X,recX,mt,rec,meta,p,falta,pagos,sairam,vi,y,ate}=c;
   return `<div class="mr" role="button" tabindex="0" id="metaRec" title="Clique para ver as ${R.length} matrículas">
    <div class="mr-h"><div class="mr-l">Meta recuperável no mês x recuperado ${ate} <small>· ${MESES[vi]}/${y}</small></div><div class="mr-v">${brk(rec)} de ${brk(meta)} <b>${pct(p)}</b></div></div>
    <div class="mr-t"><i style="width:${Math.min(100,p*100).toFixed(1)}%"></i></div>
@@ -131,6 +136,163 @@ function renderKpis(L){
    <button type="button" class="kb-card c4" data-card="ven"><div class="lbl">Vencidas em aberto</div><div class="val">${brk(sum(ven,VD_REAL()?sv:r=>r.s))}</div><div class="note">${ven.length} matrículas${VD_REAL()?' · saldo vencido':' · saldo de conta'}</div><div class="go">Ver matrículas ›</div></button>
   </div>`;
 }
+
+/* ---------- apresentação (PowerPoint) no modelo "Intensificação acionamento Top GC" ----------
+   Gera 1 slide 16:9 com os números do filtro atual: barras de arrecadação e meta, 4 cards, funil dos acionamentos,
+   quadro por responsável, retorno, previsões não cumpridas, resumo executivo e próximo passo. Notas com os valores exatos. */
+const PPTX_SRC='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+const PPTX_SRI='sha384-Cck14aA9cifjYolcnjebXRfWGkz5ltHMBiG4px/j8GS+xQcb7OhNQWZYyWjQ+UwQ';
+let pptxLib=null;
+function pptxCarregar(){
+  if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);
+  if(pptxLib)return pptxLib;
+  pptxLib=new Promise((ok,err)=>{const s=document.createElement('script');s.src=PPTX_SRC;s.integrity=PPTX_SRI;s.crossOrigin='anonymous';
+    s.onload=()=>window.PptxGenJS?ok(window.PptxGenJS):err(new Error('biblioteca não carregou'));s.onerror=()=>{pptxLib=null;err(new Error('sem acesso à biblioteca de PowerPoint'))};document.head.appendChild(s)});
+  return pptxLib;
+}
+async function salvarArquivo(fn,u8,tipo){
+  if(window.claude){
+    if(typeof downloads!=='undefined'&&!downloads)downloads=await window.claude.use('downloads').catch(()=>null);
+    if(typeof downloads!=='undefined'&&downloads){try{await downloads.save({filename:fn,data:u8});toast('Arquivo salvo: '+fn)}catch(e){if(e&&e.code!=='declined')toast('Não foi possível baixar ('+(e.code||'erro')+').')}return}
+  }
+  const u=URL.createObjectURL(new Blob([u8],{type:tipo})),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Arquivo baixado: '+fn);
+}
+/* números do slide (separado do desenho para poder conferir) */
+function apresDados(L){
+  const vi=mIx(),y=META.ref.slice(0,4),mes=MESES[vi]+'/'+y.slice(2),vig=vi===nMes()-1;
+  const up=ultPag(),ddmm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+  const fy=sum(L,fP),ay=sum(L,aP),fm=sum(L,fM),am=sum(L,aM),proj=sum(L,m3);
+  const ven=L.filter(r=>r.spv==='Vencida em aberto');
+  const mc=metaCalc(L);
+  const S=consSets(L),byM=S.byM,all=S.all;
+  const rowOf=x=>byM[x.m];
+  const pagou=all.filter(x=>aM(rowOf(x))>0.01);
+  const depois=pagou.filter(x=>rowOf(x).pg&&x.da&&rowOf(x).pg>=x.da);
+  const hojeISO=(typeof hoje==='function'?hoje():new Date().toISOString().slice(0,10));
+  const prevs=all.filter(x=>x.prev&&x.prev<hojeISO).map(x=>{const r=rowOf(x),paga=!!(r.pg&&r.pg>=x.prev)||(aM(r)>0.01&&r.pg>=x.prev);return {x,r,paga}});
+  const naoPagas=prevs.filter(p=>!p.paga);
+  /* grupos por quem acompanha: tratativa do Executivo GC fica no próprio grupo */
+  const G={};all.forEach(x=>{const r=rowOf(x),k=x.canal==='Tratativa'||x.qm==='Executivo GC'?'Executivo GC':r.resp;(G[k]??=[]).push(x)});
+  const limpa=s=>String(s||'').replace(/^\d+\.\s*/,'');
+  const resp=Object.entries(G).map(([k,X])=>{
+    const R=X.map(rowOf),cm={};R.forEach(r=>{const c=limpa(r.mc);cm[c]=(cm[c]||0)+1});
+    const mcs=Object.keys(cm).sort((a,b)=>cm[b]-cm[a]).slice(0,1).join(' · ');
+    const ob={};X.forEach(x=>{const t=String(x.obs||x.canal||'').replace(/\s+/g,' ').replace(/^(Previsão|Contato|Acordo|Visita|Corte|Outro):\s*/i,'').trim();if(t){const c=t.length>70?t.slice(0,68).replace(/\s\S*$/,'')+'…':t;ob[c]=(ob[c]||0)+1}});
+    const obs=k==='Executivo GC'?'Contato do executivo e previsão de pagamento':(Object.keys(ob).sort((a,b)=>ob[b]-ob[a])[0]||'—');
+    const ds=X.map(x=>x.da).filter(Boolean).sort(),per=ds.length?(ddmm(ds[0])===ddmm(ds[ds.length-1])?ddmm(ds[0]):ddmm(ds[0])+' a '+ddmm(ds[ds.length-1])):'';
+    const reg=X.filter(x=>x.st==='Regularizado').length,com=X.filter(x=>x.ret).length,pg=X.filter(x=>aM(rowOf(x))>0.01),dep=pg.filter(x=>rowOf(x).pg&&x.da&&rowOf(x).pg>=x.da);
+    const sem=X.length-com,pago=sum(pg.map(rowOf),aM),depV=sum(dep.map(rowOf),aM);
+    const partes=[];if(reg)partes.push(reg+' regularizado'+(reg>1?'s':''));else if(pg.length)partes.push(pg.length+' paga'+(pg.length>1?'s':''));
+    if(dep.length)partes.push(dep.length+' após acionar ('+brk(depV)+')');
+    if(com-reg>0&&!dep.length&&!reg)partes.push((com)+' com retorno');
+    if(sem)partes.push(sem+' sem retorno');
+    const cor=sem===0?'2E7D4F':pg.length||com?'6D4BB8':'B42318';
+    return {k,mcs,n:X.length,obs:obs+(per&&!/\(\d{2}\/\d{2}/.test(obs)?' ('+per+')':''),ret:partes.join('; ')||'—',cor,pago,sem,semSaldo:sum(X.filter(x=>!x.ret).map(rowOf),sv)};
+  }).sort((a,b)=>b.n-a.n||b.pago-a.pago);
+  const semRet=resp.filter(g=>g.sem>0).sort((a,b)=>b.sem-a.sem);
+  const top=resp.slice().sort((a,b)=>b.pago-a.pago)[0];
+  const pctRet=all.length?S.com.length/all.length:0;
+  return {vi,y,mes,vig,up,ddmm,fy,ay,fm,am,proj,ven,venV:sum(ven,VD_REAL()?sv:r=>r.s),saldo:sum(L,r=>r.s),faturas:sum(L,r=>r.q),mc,S,all,pagou,pagoV:sum(pagou.map(rowOf),aM),depoisV:sum(depois.map(rowOf),aM),
+    prevs,naoPagas,naoPagasV:sum(naoPagas.map(p=>p.r),sv),resp,semRet,top,pctRet,L};
+}
+async function gerarApresentacao(){
+  const L=filtered();if(!L.length){toast('Nenhuma matrícula no filtro.');return}
+  const btn=$('btnPpt');if(btn){btn.disabled=true;btn.textContent='Gerando…'}
+  try{
+    const P=await pptxCarregar(),d=apresDados(L),pres=new P();
+    pres.layout='LAYOUT_WIDE';pres.author='Águas do Rio · Comercial';pres.title='Intensificação acionamento Top GC';
+    const s=pres.addSlide();s.background={color:'FFFFFF'};
+    const F='Calibri',AZ='163A70',TX='1F2937',CI='6B7280',VD='2E7D4F',E=v=>v/914400;
+    const T=(t,x,y,w,h,o={})=>s.addText(t,{x:E(x),y:E(y),w:E(w),h:E(h),fontFace:F,fontSize:9,color:TX,margin:0,valign:'top',...o});
+    const B=(x,y,w,h,fill,o={})=>s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:E(x),y:E(y),w:E(w),h:E(h),fill:{color:fill},line:{color:fill,width:0},rectRadius:0.06,...o});
+    const sub=L.length===ROWS.length?'':' · filtro aplicado';
+    const posicao=String(META.saldo||'').replace(/^arquivo de /,'');
+    const nAc=d.all.length,rec=d.mc?d.mc.rec:0;
+    /* título */
+    T('Intensificação acionamento Top GC',411480,256032,8229600,438912,{fontSize:26,bold:true,color:AZ});
+    T(`GC 10K · Superintendência Leste · ${L.length} matrículas · posição de ${posicao}${sub}`,411480,676656,8686800,256032,{fontSize:12,color:CI});
+    T([{text:nAc+' acionamentos',options:{fontSize:22,bold:true,color:AZ,breakLine:true}},{text:brk(rec)+' recuperados em '+d.mes,options:{fontSize:10.5,bold:true,color:VD}}],8595360,256032,3182112,685800,{align:'right'});
+    /* barras */
+    const barra=(x,fill,tit,val,p,cor,nota)=>{B(x,1051560,5628132,777240,fill);
+      T(tit,x+182880,1124712,2976372,237744,{fontSize:9.5,bold:true,color:AZ});
+      T([{text:val+'  ',options:{fontSize:9.5,color:CI}},{text:pct(p),options:{fontSize:14,bold:true,color:AZ}}],x+2701872,1106424,2743200,274320,{align:'right'});
+      B(x+182880,1417320,5262372,118872,'D5DEEB',{rectRadius:0.05});
+      if(p>0)B(x+182880,1417320,Math.max(60000,5262372*Math.min(1,p)),118872,cor,{rectRadius:0.05});
+      T(nota,x+182880,1591056,5262372,182880,{fontSize:9,color:CI})};
+    const pAc=d.fy?d.ay/d.fy:0;
+    barra(411480,'F1F4F9','ARRECADADO x FATURADO ACUMULADO',brk(d.ay)+' de '+brk(d.fy),pAc,'4A86D0',`${MESES[0]}/${d.y.slice(2)} a ${MESES[nMes()-1]}/${d.y.slice(2)} · ${L.length} matrículas`);
+    if(d.mc){const m=d.mc;const nota=[{text:`${m.R.length} na meta · ${m.pagos} pagaram`+(m.X.length?' · inclui ':''),options:{color:CI}}];
+      if(m.X.length){nota.push({text:brk(m.recX),options:{bold:true,color:'C2570C'}});nota.push({text:` de ${m.X.length} acionadas fora da cobrança`,options:{color:CI}})}
+      nota.push({text:' · ',options:{color:CI}});nota.push({text:'falta '+brk(m.falta),options:{bold:true,color:'C2570C'}});
+      barra(6149340,'E8F6F3','META RECUPERÁVEL x RECUPERADO'+(m.ate?' '+m.ate.toUpperCase():''),brk(m.rec)+' de '+brk(m.meta),m.p,'1A9E8F',nota)}
+    /* cards */
+    const card=(i,cor,tit,val,nota)=>{const x=411480+i*2868930;B(x,1938528,2759202,749808,cor);
+      T(tit,x+164592,2011680,2430018,182880,{fontSize:9,bold:true,color:'FFFFFF'});T(val,x+164592,2203704,2430018,256032,{fontSize:19,bold:true,color:'FFFFFF'});T(nota,x+164592,2487168,2430018,182880,{fontSize:9,color:'FFFFFF'})};
+    const parc=d.vig?' (PARCIAL)':'';
+    card(0,AZ,'FATURADO · '+d.mes.toUpperCase()+parc,brk(d.fm),d.vig&&d.up?'até '+d.ddmm(d.up):d.mes);
+    card(1,'4A86D0','ARRECADADO · '+d.mes.toUpperCase()+parc,brk(d.am),d.proj?pct(d.am/d.proj)+' da projeção do mês ('+brk(d.proj)+')':d.mes);
+    card(2,'C2570C','SALDO DE CONTA',brk(d.saldo),d.faturas.toLocaleString('pt-BR')+' faturas em aberto');
+    card(3,'B42318','VENCIDAS EM ABERTO',brk(d.venV),d.ven.length+' matrículas · saldo vencido');
+    /* funil */
+    T('Acionamentos e retorno',411480,2798064,4572000,256032,{fontSize:14,bold:true,color:AZ});
+    const fun=[[nAc,'acionadas',d.S.all.filter(x=>x.canal==='Tratativa').length?d.S.all.filter(x=>x.canal==='Tratativa').length+' do Executivo GC':d.S.sem.length+' aguardando retorno','E6EEF9','4A86D0'],
+      [d.S.com.length,'com retorno',Math.round(d.pctRet*100)+'% · pagamento ou resposta','EAF4EE',VD],
+      [d.pagou.length,'pagaram em '+d.mes,brk(d.pagoV)+' pagos no mês','EAF4EE',VD],
+      [d.naoPagas.length,'previsões não pagas',brk(d.naoPagasV)+' em atraso','EFEAF8','6D4BB8']];
+    fun.forEach(([n,l,nota,fill,cor],i)=>{const x=411480+i*1840230;B(x,3072384,1565910,658368,fill);
+      T(String(n),x+109728,3118104,502920,365760,{fontSize:24,bold:true,color:cor});T(l,x+603504,3127248,907542,347472,{fontSize:10.5,bold:true,color:TX,valign:'middle'});
+      T(nota,x+109728,3502152,1401318,201168,{fontSize:9,color:CI});if(i<3)T('›',x+1602486,3209544,201168,365760,{fontSize:15,color:'9AA5B5',align:'center'})});
+    /* quadro por responsável */
+    const H=['Responsável','Acion.','O que foi feito','Retorno','Pago '+d.mes].map((t,i)=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:AZ},align:i===1?'center':i===4?'right':'left'}}));
+    const linhas=d.resp.slice(0,7).map((g,i)=>{const f={fill:{color:i%2?'F1F4F9':'FFFFFF'}};return [
+      {text:[{text:g.k,options:{bold:true,breakLine:true}},{text:g.mcs,options:{color:CI}}],options:f},
+      {text:String(g.n),options:{...f,align:'center',bold:true}},
+      {text:g.obs,options:f},
+      {text:g.ret,options:{...f,bold:true,color:g.cor}},
+      {text:g.pago?brk(g.pago):'–',options:{...f,align:'right',bold:true,color:g.pago?VD:CI}}]});
+    s.addTable([H,...linhas],{x:E(411480),y:E(3840480),w:E(7086600),colW:[1.25,0.55,2.55,2.6,0.8].map(v=>v*E(7086600)/7.75),fontFace:F,fontSize:8,color:TX,margin:[2,4,2,4],valign:'middle',border:{type:'none'},rowH:0.27,autoPage:false});
+    /* próximo passo */
+    const prox=d.semRet.length?'e-mail aos responsáveis sem retorno — '+d.semRet.slice(0,3).map(g=>`${g.k} (${g.sem} matrícula${g.sem>1?'s':''}${g.semSaldo>0.01?' · '+brk(g.semSaldo):''})`).join(' e '):'todas as acionadas já têm retorno; seguir com as pendentes de acionamento';
+    B(411480,6144768,7086600,292608,'FBEDE4',{line:{color:'F0CDB6',width:0.75}});
+    T([{text:'Próximo passo: ',options:{bold:true,color:'C2570C'}},{text:prox,options:{color:TX}}],576072,6144768,6812280,292608,{fontSize:10,valign:'middle'});
+    /* retorno */
+    B(7680960,2798064,4096512,2157984,'EAF4EE',{line:{color:'BFDCCB',width:0.75}});
+    T('RETORNO DOS ACIONAMENTOS',7863840,2880360,3730752,201168,{fontSize:9.5,bold:true,color:VD});
+    T([{text:brk(rec)+'  ',options:{fontSize:22,bold:true,color:VD}},{text:'recuperados em '+d.mes,options:{fontSize:12,color:TX}}],7863840,3090672,3730752,384048);
+    T(`${d.pagou.length} acionadas pagaram no mês; ${brk(d.depoisV)} entraram depois do acionamento.`,7863840,3493008,3730752,457200,{fontSize:10});
+    const pv=d.prevs.slice().sort((a,b)=>a.paga-b.paga||sv(b.r)-sv(a.r)).slice(0,3);
+    const pvT=[{text:pv.length?'Previsões não cumpridas:':'Sem previsões de pagamento vencidas.',options:{bold:true,breakLine:true}}];
+    pv.forEach(p=>{const v=sv(p.r)||p.r.s;pvT.push({text:`${p.r.n.slice(0,30).replace(/\s+\S*$/,'')}${v>0.01?' · '+brk(v):''} · ${p.paga?'pago em '+d.ddmm(p.r.pg):d.ddmm(p.x.prev)+', não pago'}`,options:{bullet:true,color:p.paga?VD:TX,breakLine:true}})});
+    T(pvT,7863840,3986784,3776472,914400,{fontSize:9.5});
+    /* resumo executivo */
+    B(7680960,5074920,4096512,1344168,'F1F4F9');
+    T('Resumo executivo',7863840,5138928,3730752,219456,{fontSize:12,bold:true,color:AZ});
+    const res=[`${nAc} acionadas; ${d.S.com.length} já com retorno (${pct(d.pctRet)}).`];
+    if(d.top&&d.top.pago)res.push(`${d.top.k}: ${d.top.n} acionadas, ${brk(d.top.pago)} pagos.`);
+    if(d.mc)res.push(`Meta recuperável em ${pct(d.mc.p)}: ${d.mc.falta>0.01?'faltam '+brk(d.mc.falta):'meta atingida'}.`);
+    res.push(d.semRet.length?'E-mail aos responsáveis que não deram retorno.':'Seguir com as matrículas pendentes de acionamento.');
+    T(res.map((t,i)=>({text:t,options:{bullet:true,breakLine:i<res.length-1}})),7863840,5394960,3803904,987552,{fontSize:10});
+    /* rodapé */
+    T(`Fonte: painel GC10K Leste (posição de ${posicao}${d.up?', pagamentos até '+d.ddmm(d.up):''}) · base ${META.arquivo||''}`,411480,6528816,8595360,201168,{fontSize:8,color:CI});
+    T('Águas do Rio · Comercial',9052560,6528816,2724912,201168,{fontSize:8,color:CI,align:'right'});
+    /* notas */
+    const m=d.mc;
+    s.addNotes([`Posição de ${posicao}${d.up?' (pagamentos até '+d.ddmm(d.up)+')':''}, ${L.length} matrículas${sub}.`,
+      `Arrecadado x faturado acumulado: ${brl(d.ay)} de ${brl(d.fy)} (${pct(pAc)}).`,
+      m?`Meta recuperável: ${brl(m.meta)}${m.mt?' (meta fixada)':''}; recuperado ${brl(m.rec)} (${pct(m.p)}), sendo ${brl(m.rec-m.recX)} das ${m.R.length} matrículas da meta e ${brl(m.recX)} de ${m.X.length} acionadas fora da cobrança; falta ${brl(m.falta)}.`:'',
+      `${d.mes}: faturado ${brl(d.fm)}, arrecadado ${brl(d.am)}${d.proj?', projeção (média 3 meses) '+brl(d.proj):''}.`,
+      `Acionadas ${nAc}; com retorno ${d.S.com.length}; pagaram no mês ${d.pagou.length} (${brl(d.pagoV)}); depois do acionamento ${brl(d.depoisV)}.`,
+      'Por responsável: '+d.resp.map(g=>`${g.k} ${g.n} acion., ${brl(g.pago)}`).join('; ')+'.',
+      d.naoPagas.length?'Previsões não pagas: '+d.naoPagas.map(p=>`${p.r.n} (${p.r.m}) ${brl(sv(p.r))}, previsão ${d.ddmm(p.x.prev)}`).join('; ')+'.':'',
+      d.semRet.length?'Sem retorno: '+d.semRet.map(g=>`${g.k} ${g.sem}`).join('; ')+'.':''].filter(Boolean).join('\n'));
+    const out=await pres.write({outputType:'uint8array'});
+    const hojeBR=new Date().toLocaleDateString('pt-BR').slice(0,5).replace('/','-');
+    await salvarArquivo(`Intensificacao_Acionamento_Top_GC_Leste_${hojeBR}.pptx`,out,'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+  }catch(e){toast('Não consegui gerar a apresentação: '+(e.message||e))}
+  finally{if(btn){btn.disabled=false;btn.textContent='Apresentação (PowerPoint)'}}
+}
+
+$('btnPpt').onclick=gerarApresentacao;
 
 const SEL={};
 const selOf=k=>SEL[k]??=new Set(ACOES.filter(a=>a.sev>=2).map(a=>a.k));
