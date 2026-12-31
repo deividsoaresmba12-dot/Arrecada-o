@@ -347,3 +347,6 @@ tfoot td{border-top:2px solid #9aa8bc;background:#F6F8FB}
 .mr-foot{font-size:12.5px;color:var(--muted)}
 .mr-foot b{color:var(--preto)}
 @media (max-width:520px){.mr-l{font-size:12.5px}.mr-v b{font-size:17px}}
+#btnPpt{background:#C2570C;border-color:#C2570C}
+#btnPpt:hover{background:#9F4709}
+#btnPpt .ico{font-weight:700}
