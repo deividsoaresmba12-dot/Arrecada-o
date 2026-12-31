@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.19.0 — 31/12/2026
+
+- Interior: botão **Apresentação (PowerPoint)**, ao lado de Resumo executivo. Baixa 1 slide no modelo "Intensificação acionamento Top GC" com os números do filtro atual: arrecadado x faturado acumulado, meta recuperável x recuperado, os 4 cards do mês (faturado, arrecadado, saldo de conta, saldo vencido), situação de cobrança (pagaram, em dia, vencidas, pela coluna Ação), tabela das matrículas vencidas, ação de cobrança por cidade, resumo executivo e acompanhamento com o Denis (leitura). As notas do slide trazem os valores exatos. A biblioteca PptxGenJS 3.12.0 é carregada do jsDelivr (com SRI) só ao clicar. Arquivo `Intensificacao_Acionamento_Top_GC_Interior_DD-MM.pptx`.
+
 ## 2.18.0 — 31/12/2026
 
 - Leste: botão **Apresentação (PowerPoint)**, que baixa 1 slide no modelo "Intensificação acionamento Top GC" com os números do filtro atual: arrecadado x faturado acumulado, meta recuperável, os 4 cards do mês, funil dos acionamentos (acionadas, com retorno, pagaram no mês, previsões não pagas), quadro por responsável, retorno, previsões não cumpridas, resumo executivo e próximo passo. As notas do slide trazem os valores exatos. A biblioteca PptxGenJS é carregada do jsDelivr só ao clicar.
